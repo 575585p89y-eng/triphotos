@@ -19,6 +19,9 @@ main{max-width:1200px;margin:0 auto;padding:28px 24px 60px}
 h1{margin:0;font-size:30px}h2{margin-top:44px;font-size:21px}
 .sub{color:#64748b;margin:6px 0 0}
 .cache{display:none!important}
+.bib-barre{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:12px 16px;margin:16px 0}
+.bib-barre .sub{margin:0;font-size:14px}
+.tp-dialogue p{white-space:pre-line}
 #accueil{text-align:center;padding-top:40px}
 #accueil h1{font-size:36px}
 #accueil p.intro{font-size:18px;color:#475569;max-width:640px;margin:14px auto 30px;line-height:1.5}
@@ -35,6 +38,8 @@ h1{margin:0;font-size:30px}h2{margin-top:44px;font-size:21px}
 .depot h3{margin:0 0 6px;font-size:18px}.depot p{margin:4px 0;color:#334155;line-height:1.5}
 .reglages{margin:30px auto 0;max-width:700px;text-align:left;color:#475569;font-size:14px}
 .reglages summary{cursor:pointer}
+.icloud{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px 16px;line-height:1.5}
+.icloud summary{color:#1d4ed8;font-size:15px}.icloud h4{margin:14px 0 4px;color:#1f2937}.icloud ol{margin:4px 0;padding-left:22px}.icloud li{margin:4px 0}
 .reglages label{display:block;margin:10px 0}
 .reglages input[type=number]{width:80px;font:inherit;padding:3px 6px}
 #progression{text-align:center;padding-top:120px}
@@ -446,6 +451,27 @@ body.tp-ouvert{overflow:hidden}
     <input type="file" id="entree" webkitdirectory directory multiple class="cache">
   </div>
   <p class="rassure">🔒 Vos photos restent sur votre ordinateur : rien n'est envoyé sur Internet.</p>
+  <details class="reglages icloud">
+    <summary>📱 Trier <b>toute</b> la photothèque de votre iPhone sur cet ordinateur (Photos iCloud)</summary>
+    <p>Sur l'iPhone, il faut choisir les photos à la main. Sur un ordinateur, TriPhotos peut lire toute votre photothèque d'un coup, et chaque mois seulement les nouvelles. Il suffit que vos photos iPhone arrivent dans un dossier de l'ordinateur grâce à Photos iCloud.</p>
+    <p class="sub">Sur l'iPhone, vérifiez d'abord : Réglages → [votre nom] → iCloud → Photos → « Synchroniser cet iPhone » activé.</p>
+    <h4>🪟 Sur un PC Windows</h4>
+    <ol>
+      <li>Installez l'application gratuite <b>iCloud</b> (dans le Microsoft Store, cherchez « iCloud »).</li>
+      <li>Ouvrez-la et connectez-vous avec votre identifiant Apple (le même que sur l'iPhone).</li>
+      <li>Cochez <b>Photos</b>, puis cliquez sur « Options » et activez <b>Photos iCloud</b>. Validez avec « Appliquer ».</li>
+      <li>Vos photos apparaissent dans l'explorateur de fichiers, dans <b>Images › Photos iCloud</b>. Faites un clic droit sur ce dossier → <b>« Toujours conserver sur cet appareil »</b> pour que les photos soient vraiment téléchargées (sinon elles restent en ligne et ne peuvent pas être lues).</li>
+      <li>Attendez la fin du téléchargement (cela peut prendre plusieurs heures la première fois), puis dans TriPhotos cliquez sur « Choisir mon dossier de photos » et choisissez <b>Photos iCloud</b>.</li>
+    </ol>
+    <h4>🍎 Sur un Mac</h4>
+    <ol>
+      <li>Ouvrez l'app <b>Photos</b> → menu Photos → Réglages → iCloud : cochez « Photos iCloud » et choisissez <b>« Télécharger les originaux sur ce Mac »</b>.</li>
+      <li>Une fois tout téléchargé : sélectionnez toutes les photos (⌘A) → menu Fichier → Exporter → <b>« Exporter l'original non modifié »</b> → choisissez (ou créez) un dossier, par exemple « Mes photos ».</li>
+      <li>Dans TriPhotos (avec Chrome ou Edge), choisissez ce dossier.</li>
+      <li>Plus tard, exportez seulement les nouvelles photos dans le sous-dossier « Dépôt de nouvelles photos » : TriPhotos les range dans vos albums.</li>
+    </ol>
+    <p class="sub">Les intitulés peuvent varier un peu selon la version de Windows ou de macOS. Vos photos restent sur l'ordinateur : TriPhotos ne les envoie nulle part.</p>
+  </details>
   <details class="reglages">
     <summary>Réglages (facultatif)</summary>
     <label>Distance à partir de laquelle on considère qu'on est en voyage :
@@ -1219,6 +1245,11 @@ async function restaurerTravail(h) {
 }
 function majEtatSauvegarde() {
   const el = $("#etat-sauvegarde"); if (!el) return;
+  if (BIB_ACTIVE && !(RACINE && RACINE.getFileHandle)) {
+    el.innerHTML = BIB_CLES.size ? `📱 ${BIB_CLES.size.toLocaleString("fr-FR")} photos et vidéos et tout votre travail (noms, albums, coups de cœur…) sont gardés sur cet appareil${BIB_TAILLE ? ` (${BIB_TAILLE >= 1e9 ? (BIB_TAILLE / 1e9).toFixed(1).replace(".", ",") + " Go" : Math.max(1, Math.round(BIB_TAILLE / 1e6)) + " Mo"})` : ""}. <button class="btn lien bib-effacer">Effacer les photos gardées</button>`
+      : `📱 Votre travail (noms, albums, coups de cœur…) est gardé sur cet appareil.`;
+    return;
+  }
   el.innerHTML = RACINE && RACINE.getFileHandle
     ? `💾 Votre travail (noms, commentaires, albums créés…) est sauvegardé dans « ${esc(FICHIER_SAUVEGARDE)} », dans votre dossier de photos${DERNIERE_SAUVEGARDE ? ` · dernière sauvegarde à ${DERNIERE_SAUVEGARDE.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"})}` : ""}.`
     : `⚠️ Votre travail n'est gardé que dans ce navigateur. Ouvrez l'appli avec <b>Chrome</b> ou <b>Edge</b> et choisissez votre dossier avec le bouton : il sera aussi sauvegardé dans votre dossier de photos.`;
@@ -1234,7 +1265,7 @@ function dateDuNom(nom) {
   if (wa && !m[4]) d.setHours(12, 0, 0, 0);   // WhatsApp ne donne que le jour : on met midi
   return d;
 }
-const cleFichier = f => `${f.name}|${f.size}|${f.lastModified}`;
+const cleFichier = f => f._cle || `${f.name}|${f.size}|${f.lastModified}`;
 let MEMOIRE = new Map();
 async function chargerMemoire(fichiers) {
   MEMOIRE = new Map();
@@ -1248,6 +1279,89 @@ function memoriser(photos, cles) {
 }
 async function memoriserFichier(p, fh) {   // après un déplacement, le fichier a une nouvelle date de modification
   try { const f = await fh.getFile(); p.file = f; p.cle = cleFichier(f); memoriser([p]); } catch (e) {}
+}
+
+/* ================================================================ Photothèque gardée sur l'appareil (iPhone, iPad…)
+   Sans accès à un dossier (Safari), les photos choisies sont gardées dans la mémoire de l'appli :
+   à la prochaine ouverture, albums et photos sont là sans rien re-choisir. Seules les nouvelles photos sont à ajouter. */
+const BIB_ACTIVE = !window.showDirectoryPicker;
+let BIB = null, BIB_CLES = new Set(), BIB_FICHIERS = [], BIB_TAILLE = 0, BIB_EN_COURS = false;
+const nomBib = () => COMPTE_LOCAL ? "tri-photos-bib-" + COMPTE_LOCAL.id : "tri-photos-bib";
+function ouvrirBib() {
+  return BIB || (BIB = new Promise((ok, ko) => { const r = indexedDB.open(nomBib(), 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }));
+}
+async function bibTx(mode, fn) {
+  const db = await ouvrirBib();
+  return new Promise((ok, ko) => { const tx = db.transaction("f", mode), r = fn(tx.objectStore("f")); tx.oncomplete = () => ok(r && r.result); tx.onerror = tx.onabort = () => ko(tx.error); });
+}
+const cleBib = f => `${f.name}|${f._taille || f.size}`;
+async function bibCharger() {
+  let L = []; try { L = (await bibTx("readonly", st => st.getAll())) || []; } catch (e) { return []; }
+  BIB_CLES = new Set(); BIB_TAILLE = 0;
+  BIB_FICHIERS = L.map(r => {
+    const f = new File([r.blob], r.nom, {type: r.type, lastModified: r.lastModified});
+    try { Object.assign(f, {_cle: r.cle, _taille: r.taille, _instant: r.instant || null, _leger: !!r.leger, _chemin: r.nom}); } catch (e) {}
+    BIB_CLES.add(r.k); BIB_TAILLE += r.blob.size || 0; return f;
+  });
+  return BIB_FICHIERS;
+}
+// photos déjà gardées + photos qu'on vient de choisir (une photo re-choisie remplace sa copie gardée, le temps de la séance)
+function fusionBib(nouveaux) {
+  const k = new Set(nouveaux.map(cleBib));
+  return [...BIB_FICHIERS.filter(f => !k.has(cleBib(f))), ...nouveaux];
+}
+async function bibCopie(f, leger) {
+  const video = EXT_VIDEO.test(f.name);
+  let instant = null; try { const t = await instantFichier(f); if (t) instant = {...t, d: +t.d}; } catch (e) {}
+  let blob = f, type = f.type || (typeof typeFichier === "function" ? typeFichier(f) : "application/octet-stream"), estLeger = false;
+  if (leger) {
+    estLeger = true; type = "image/jpeg";
+    try {
+      if (video) { const m = await miniVideo({file: f}); blob = m ? await (await fetch(m)).blob() : new Blob([], {type}); }
+      else {
+        const im = await decoder(f, 1600), r = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+        c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); im.close && im.close();
+        blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.82));
+        if (!blob) throw new Error("conversion");
+      }
+    } catch (e) { blob = f; type = f.type || type; estLeger = false; }   // format non convertible : on garde l'original
+  }
+  return {k: cleBib(f), cle: cleFichier(f), nom: f.name, type, lastModified: f.lastModified, taille: f._taille || f.size, instant, leger: estLeger, blob};
+}
+async function bibGarder(fichiers) {
+  fichiers = fichiers.filter(f => f && !BIB_CLES.has(cleBib(f)));
+  if (!fichiers.length || BIB_EN_COURS) return;
+  let mode = await lireReglage("bibMode");
+  if (!mode) {
+    const nbV = fichiers.filter(f => EXT_VIDEO.test(f.name)).length, total = fichiers.reduce((t, f) => t + f.size, 0);
+    const leg = (fichiers.length - nbV) * 0.35e6 + nbV * 0.03e6, txt = o => o >= 1e9 ? (o / 1e9).toFixed(1).replace(".", ",") + " Go" : Math.max(1, Math.round(o / 1e6)) + " Mo";
+    const installee = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    mode = await tpDemander(`Garder vos photos dans TriPhotos, sur cet appareil, pour ne plus avoir à les choisir à chaque ouverture ?\n\n• Version allégée (recommandé) : environ ${txt(leg)}. Les photos restent belles à l'écran ; les vidéos sont gardées en aperçu seulement.\n• Qualité d'origine : environ ${txt(total)}.`
+      + (installee ? "" : "\n\nAstuce : ajoutez TriPhotos à l'écran d'accueil (Partager → « Sur l'écran d'accueil ») pour que Safari ne les efface jamais."), "Version allégée", "Qualité d'origine") ? "leger" : "origine";
+    await ecrireReglageBrut("bibMode", mode);
+  }
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+  BIB_EN_COURS = true;
+  const suivi = tpSuivi(`📱 Mise en mémoire de ${fichiers.length} ${fichiers.length > 1 ? "éléments" : "élément"} sur cet appareil — laissez l'appli ouverte`, fichiers.length);
+  let fait = 0, k = 0, erreur = null;
+  await Promise.all([0, 1].map(async () => {
+    while (k < fichiers.length && !erreur) {
+      const f = fichiers[k++];
+      try { const r = await bibCopie(f, mode === "leger"); await bibTx("readwrite", st => st.put(r, r.k)); BIB_CLES.add(r.k); BIB_TAILLE += r.blob.size || 0; }
+      catch (e) { erreur = e; }
+      suivi.avance(++fait); suivi.octets(fait, fichiers.length);
+    }
+  }));
+  BIB_EN_COURS = false;
+  if (erreur) suivi.fin(/quota/i.test(erreur.name + erreur.message) ? "⚠️ Plus assez de place sur l'appareil : une partie des photos n'a pas pu être gardée. Libérez de l'espace, puis rouvrez TriPhotos et ajoutez-les à nouveau." : "⚠️ Une partie des photos n'a pas pu être gardée : " + erreur.message, true);
+  else suivi.fin(`✅ ${BIB_CLES.size.toLocaleString("fr-FR")} photos et vidéos gardées sur cet appareil : la prochaine fois, elles seront là sans rien choisir.`);
+  majEtatSauvegarde();
+}
+async function bibEffacer() {
+  if (!(await tpDemander("Effacer de cet appareil les photos gardées par TriPhotos ? (Vos photos dans l'app Photos ne sont pas touchées. Vos noms d'événements, albums créés et coups de cœur sont conservés.)", "Effacer", "Annuler"))) return;
+  await bibTx("readwrite", st => st.clear()); BIB_CLES = new Set(); BIB_FICHIERS = []; BIB_TAILLE = 0;
+  await ecrireReglageBrut("bibMode", null);
+  avis("Photos gardées effacées de cet appareil."); majEtatSauvegarde();
 }
 
 const ignorerDossier = n => n.startsWith(".") || [DOS_ORIGINAUX, ANCIEN_ORIGINAUX, DOS_DOUBLONS, DOS_FLOUES, DOS_LOGEMENTS, DOS_PORTES, DOS_INUTILES, DOS_VIDEOS_COTE].includes(n);
@@ -1415,7 +1529,7 @@ function exifHeic(buf) {
   return exifId != null && loc[exifId] ? loc[exifId] : null;
 }
 async function lirePhoto(f) {
-  const p = {file: f, dir: f._dir || null, nom: f.name, chemin: f._chemin || f.webkitRelativePath || f.name, taille: f.size, lat: null, lon: null, date: null, src: null, cle: cleFichier(f)};
+  const p = {file: f, dir: f._dir || null, nom: f.name, chemin: f._chemin || f.webkitRelativePath || f.name, taille: f._taille || f.size, lat: null, lon: null, date: null, src: null, cle: cleFichier(f)};
   p.nouvelle = p.chemin.split("/").slice(1, -1).some(x => x === DOS_DEPOT || x === ANCIEN_DEPOT);
   const m = MEMOIRE.get(p.cle);
   if (m) {   // déjà analysée lors d'un passage précédent
@@ -1504,7 +1618,7 @@ async function infosVideo(f) {
   return r;
 }
 async function lireVideo(f) {
-  const v = {video: true, file: f, dir: f._dir || null, nom: f.name, chemin: f._chemin || f.webkitRelativePath || f.name, taille: f.size,
+  const v = {video: true, file: f, dir: f._dir || null, nom: f.name, chemin: f._chemin || f.webkitRelativePath || f.name, taille: f._taille || f.size,
     lat: null, lon: null, date: null, src: null, duree: null, cle: cleFichier(f)};
   v.nouvelle = v.chemin.split("/").slice(1, -1).some(x => x === DOS_DEPOT || x === ANCIEN_DEPOT);
   const m = MEMOIRE.get(v.cle);
@@ -1903,7 +2017,7 @@ const toile = document.createElement("canvas");
 const ctxQ = toile.getContext("2d", {willReadFrequently: true});
 /* Photos iPhone (HEIC/HEIF) : Chrome et Edge ne savent pas les lire. On les décode avec libheif (LGPL-3.0, intégré à l'appli),
    dans des tâches de fond, et on les convertit en JPEG en mémoire seulement (le fichier d'origine n'est jamais modifié). */
-const estHeic = f => /\.(heic|heif)$/i.test(f.name || "");
+const estHeic = f => !f._leger && /\.(heic|heif)$/i.test(f.name || "");
 let POOL_HEIC = null, HEIC_NATIF = null, idHeic = 0;
 const attenteHeic = new Map(), cacheHeic = new Map();
 function poolHeic() {
@@ -2197,8 +2311,10 @@ function voir(p, focus) {
   if (urlVue) URL.revokeObjectURL(urlVue);
   urlVue = URL.createObjectURL(p.file);
   const v = $("#visionneuse"), img = v.querySelector("img"), vid = v.querySelector("video");
-  img.classList.toggle("cache", !!p.video); vid.classList.toggle("cache", !p.video);
-  if (p.video) { img.removeAttribute("src"); vid.src = urlVue; vid.play().catch(() => {}); }
+  const apercu = p.video && p.file && p.file._leger;   // vidéo gardée en aperçu seulement (version allégée)
+  img.classList.toggle("cache", !!p.video && !apercu); vid.classList.toggle("cache", !p.video || apercu);
+  if (apercu) { vid.pause(); vid.removeAttribute("src"); img.src = p.file.size ? urlVue : (p.mini || ""); }
+  else if (p.video) { img.removeAttribute("src"); vid.src = urlVue; vid.play().catch(() => {}); }
   else {
     vid.pause(); vid.removeAttribute("src");
     if (estHeic(p.file)) {   // photo iPhone : on affiche d'abord la vignette, puis la version complète une fois décodée
@@ -2208,7 +2324,8 @@ function voir(p, focus) {
   }
   const l = lieuDe(p);
   v.querySelector("p").textContent = `📅 ${MOIS[p.date.getMonth()]} ${p.date.getFullYear()} (le ${p.date.toLocaleDateString("fr-FR")} à ${p.date.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"})})`
-    + (l ? ` · 📍 ${l.ville}${l.cc !== "FR" ? ", " + l.pays : ""}` : "") + (p.video && p.duree ? ` · ▶ ${dureeTxt(p.duree)}` : "") + ` · ${p.nom}`;
+    + (l ? ` · 📍 ${l.ville}${l.cc !== "FR" ? ", " + l.pays : ""}` : "") + (p.video && p.duree ? ` · ▶ ${dureeTxt(p.duree)}` : "") + ` · ${p.nom}`
+    + (apercu ? " · 🎬 vidéo gardée en aperçu : pour la regarder, re-choisissez-la avec « ➕ Ajouter des photos »" : "");
   v.querySelector(".sig-vue").classList.toggle("cache", !!p.video);
   v.querySelector(".fav-vue").classList.toggle("cache", !!p.video); majBoutonFav();
   majBoutonPanier();
@@ -4115,6 +4232,7 @@ function afficher(tout, photos, res, albums, qualite) {
   const types = [...new Set(albums.map(a => a.type))].sort((a, b) => ordreSection(a) - ordreSection(b));
   const h = [];
   h.push(tableauDeBord(tout, photos, res, albums));
+  if (BIB_ACTIVE) h.push(`<div class="bib-barre"><button class="btn prim bib-ajout">➕ Ajouter des photos</button><span class="sub">Ajoutez vos nouvelles photos : elles rejoignent vos albums. Celles déjà là sont gardées sur l'appareil.</span></div>`);
   if (nbFichier) h.push(`<p class="note">⚠ ${nbFichier} photos n'ont pas de date de prise de vue : la date du fichier a été utilisée, leur classement peut être approximatif.</p>`);
   if (!gps) h.push(`<p class="note">Aucune photo n'est géolocalisée : les voyages sont devinés à partir des périodes très photographiées (« Période chargée »).</p>`);
   h.push(`<div id="depot"></div>`);
@@ -4130,7 +4248,7 @@ function afficher(tout, photos, res, albums, qualite) {
   if (nonLues) h.push(`<p class="note">${nonLues} photos n'ont pas pu être contrôlées (format que ce navigateur ne sait pas afficher, par exemple certains fichiers RAW).</p>`);
   h.push(`<details class="bloc outils"><summary>⚙️ Outils et réglages</summary>
     <div class="actions"><button class="btn" id="b-ranger">📁 Ranger toutes mes photos dans un nouveau dossier (par année et par voyage)</button>
-    <button class="btn" id="b-autre">↺ Analyser un autre dossier</button><button class="btn" id="b-csv">⬇ Télécharger la liste des photos (Excel)</button></div>
+    <button class="btn" id="b-autre">${BIB_ACTIVE ? "➕ Ajouter des photos" : "↺ Analyser un autre dossier"}</button><button class="btn" id="b-csv">⬇ Télécharger la liste des photos (Excel)</button></div>
     ${window.showDirectoryPicker ? "" : `<p class="sub" style="font-size:13px">Le rangement automatique dans un dossier fonctionne avec Chrome ou Edge. Avec ce navigateur, vous pouvez télécharger chaque album en ZIP.</p>`}</details>
     <p id="etat-sauvegarde"></p>`);
   h.push(`<footer>Noms de lieux : GeoNames (CC-BY 4.0). Photos iPhone (HEIC) lues avec libheif (LGPL-3.0). Tout le traitement a lieu dans votre navigateur.</footer>`);
@@ -4519,14 +4637,14 @@ async function instantVideoIphone(f) {
   return null;
 }
 const estVideoFichier = f => EXT_VIDEO.test(f.name);
-const instantFichier = f => estVideoFichier(f) ? instantVideoIphone(f) : instantIphone(f);
+const instantFichier = f => f._instant !== undefined ? Promise.resolve(f._instant && {...f._instant, d: new Date(f._instant.d)}) : estVideoFichier(f) ? instantVideoIphone(f) : instantIphone(f);
 // Une vidéo est écartée quand, sur l'iPhone, elle risquerait de désigner une AUTRE chose que vous gardez :
 // animation d'une Live Photo (même nom ou même seconde qu'une photo) ou copie d'une autre vidéo.
 function videoRisquee(x, tout) {
   const base = x.f.name.replace(/\.[^.]+$/, "").toLowerCase(), t = x.t;
   if (tout.some(p => !p.video && p.nom.replace(/\.[^.]+$/, "").toLowerCase() === base)) return "live";
   if (t && (t.duree == null || t.duree <= 4.5) && tout.some(p => !p.video && Math.abs(p.date - t.d) < 1500)) return "live";
-  if (t && t.duree != null && (ETAT.videos || []).some(v => v.file !== x.f && v.taille === x.f.size && v.duree != null && Math.abs(v.duree - t.duree) < 0.01)) return "copie";
+  if (t && t.duree != null && (ETAT.videos || []).some(v => v.file !== x.f && v.taille === (x.f._taille || x.f.size) && v.duree != null && Math.abs(v.duree - t.duree) < 0.01)) return "copie";
   return null;
 }
 const deux = n => String(n).padStart(2, "0");
@@ -5261,7 +5379,7 @@ function brancherIndicateurs() {
 function brancherReste(tout, res, albums) {
   const R = $("#resultats");
 
-  $("#b-autre").onclick = () => location.reload();
+  $("#b-autre").onclick = () => BIB_ACTIVE ? $("#entree").click() : location.reload();
   $("#b-csv").onclick = () => {
     const lignes = [["type", "titre", "debut", "fin", "jours", "photos", "pays", "lieux"]].concat(res.groupes.map(g =>
       [g.type === "voyage" ? (g.etranger ? "voyage à l'étranger" : "voyage en France") : g.type, g.titre, jour(g.debut), jour(g.fin), g.nbJours, g.photos.length, g.pays.map(x => x[0]).join(", "), g.lieux.slice(0, 8).map(x => x[0]).join(", ")]));
@@ -5347,6 +5465,7 @@ async function analyser(fichiers) {
   $("#progression").classList.add("cache"); $("#resultats").classList.remove("cache");
   recalculer();
   window.scrollTo(0, 0);
+  if (BIB_ACTIVE) setTimeout(() => bibGarder([...photos, ...videos].map(p => p.file)), 1200);
 }
 let ETAT = null;
 function detecterRafales(tout) {
@@ -5424,7 +5543,21 @@ $("#choisir").onclick = async () => {
     depuisHandle(h);
   } else $("#entree").click();
 };
-$("#entree").onchange = e => analyser([...e.target.files]);
+$("#entree").onchange = e => { const L = [...e.target.files]; e.target.value = ""; if (L.length) analyser(BIB_ACTIVE ? fusionBib(L) : L); };
+if (BIB_ACTIVE) bibCharger().then(L => {
+  if (!L.length) return;
+  const nbV = L.filter(f => EXT_VIDEO.test(f.name)).length;
+  $("#reprise").innerHTML = `<p>📱 Votre photothèque est gardée sur cet appareil : <b>${(L.length - nbV).toLocaleString("fr-FR")} photos${nbV ? ` et ${nbV} vidéo${nbV > 1 ? "s" : ""}` : ""}</b>.</p>
+    <button class="gros" id="reprendre">Ouvrir mes albums</button>
+    <p class="petit">Pour ajouter vos nouvelles photos : bouton « ➕ Ajouter des photos » ci-dessous (ou dans vos albums). Seules les nouvelles sont analysées.</p>`;
+  $("#reprise").classList.remove("cache");
+  $("#choisir").textContent = "➕ Ajouter des photos";
+  $("#reprendre").onclick = () => { AUTO_IA = true; $("#reprendre").textContent = "Ouverture…"; analyser(BIB_FICHIERS); };
+});
+document.addEventListener("click", e => {
+  if (e.target.closest(".bib-ajout")) $("#entree").click();
+  if (e.target.closest(".bib-effacer")) bibEffacer();
+});
 let AUTO_IA = false;
 if (window.showDirectoryPicker) lireReglage("racine").then(h => {
   if (!h || !h.requestPermission) return;
@@ -5523,7 +5656,7 @@ async function tpApresConnexion(id) {
   if (avant && avant.id === id) { TP.moi = d; await tpPreparerAppareil(); tpMajBouton(); tpRendre(); return; }
   if (!avant && await baseNonVide("tri-photos") && !(await baseNonVide("tri-photos-" + id))) {
     if (await tpDemander(`Reprendre dans votre compte le travail déjà fait sur cet appareil (dossier de photos, noms d'événements, albums, coups de cœur…) ?`, "Oui, le reprendre", "Non, commencer à zéro"))
-      await copierBase("tri-photos", "tri-photos-" + id);
+      { await copierBase("tri-photos", "tri-photos-" + id); await copierBib("tri-photos-bib", "tri-photos-bib-" + id); }
   }
   location.reload();
 }
@@ -5547,6 +5680,15 @@ async function copierBase(de, vers) {
   a.close(); b.close();
 }
 
+async function copierBib(de, vers) {   // photos gardées sur l'appareil (iPhone)
+  const ouvrir = nom => new Promise((ok, ko) => { const r = indexedDB.open(nom, 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+  try {
+    const a = await ouvrir(de), b = await ouvrir(vers);
+    const [cles, vals] = await new Promise(ok => { const s = a.transaction("f").objectStore("f"), k = s.getAllKeys(), v = s.getAll(); v.onsuccess = () => ok([k.result, v.result]); });
+    await new Promise(ok => { const tx = b.transaction("f", "readwrite"), s = tx.objectStore("f"); cles.forEach((k, i) => s.put(vals[i], k)); tx.oncomplete = ok; tx.onerror = ok; });
+    a.close(); b.close();
+  } catch (e) { console.warn("copie photothèque", e); }
+}
 /* ---------------------------------------------------------------- clé de chiffrement de l'appareil */
 const nomAppareil = () => /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) || (surIOS && /Macintosh/.test(navigator.userAgent)) ? "iPad" : /Android/.test(navigator.userAgent) ? "Android"
   : /Macintosh/.test(navigator.userAgent) ? "Mac" : /Windows/.test(navigator.userAgent) ? "PC Windows" : "Ordinateur";
