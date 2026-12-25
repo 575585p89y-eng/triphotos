@@ -21,6 +21,9 @@ h1{margin:0;font-size:30px}h2{margin-top:44px;font-size:21px}
 .cache{display:none!important}
 .bib-barre{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:12px 16px;margin:16px 0}
 .bib-barre .sub{margin:0;font-size:14px}
+.bib-flottant{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,calc(env(safe-area-inset-bottom) + 8px));z-index:800;border:0;border-radius:999px;background:#2563eb;color:#fff;font:inherit;font-size:16px;font-weight:700;padding:14px 20px;box-shadow:0 6px 20px rgba(37,99,235,.45);cursor:pointer}
+#resultats.cache .bib-flottant,body.tp-ouvert .bib-flottant{display:none}
+body:has(#resultats:not(.cache) .bib-flottant) #tp-envois{bottom:max(84px,calc(env(safe-area-inset-bottom) + 76px))}
 .tp-dialogue p{white-space:pre-line}
 #accueil{text-align:center;padding-top:40px}
 #accueil h1{font-size:36px}
@@ -1285,6 +1288,7 @@ async function memoriserFichier(p, fh) {   // après un déplacement, le fichier
    Sans accès à un dossier (Safari), les photos choisies sont gardées dans la mémoire de l'appli :
    à la prochaine ouverture, albums et photos sont là sans rien re-choisir. Seules les nouvelles photos sont à ajouter. */
 const BIB_ACTIVE = !window.showDirectoryPicker;
+const LIB_AJOUT = () => surIOS ? "📷 Importer depuis ma photothèque" : "➕ Ajouter des photos";
 let BIB = null, BIB_CLES = new Set(), BIB_FICHIERS = [], BIB_TAILLE = 0, BIB_EN_COURS = false;
 const nomBib = () => COMPTE_LOCAL ? "tri-photos-bib-" + COMPTE_LOCAL.id : "tri-photos-bib";
 function ouvrirBib() {
@@ -2325,7 +2329,7 @@ function voir(p, focus) {
   const l = lieuDe(p);
   v.querySelector("p").textContent = `📅 ${MOIS[p.date.getMonth()]} ${p.date.getFullYear()} (le ${p.date.toLocaleDateString("fr-FR")} à ${p.date.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"})})`
     + (l ? ` · 📍 ${l.ville}${l.cc !== "FR" ? ", " + l.pays : ""}` : "") + (p.video && p.duree ? ` · ▶ ${dureeTxt(p.duree)}` : "") + ` · ${p.nom}`
-    + (apercu ? " · 🎬 vidéo gardée en aperçu : pour la regarder, re-choisissez-la avec « ➕ Ajouter des photos »" : "");
+    + (apercu ? " · 🎬 vidéo gardée en aperçu : pour la regarder, re-choisissez-la avec « " + LIB_AJOUT() + " »" : "");
   v.querySelector(".sig-vue").classList.toggle("cache", !!p.video);
   v.querySelector(".fav-vue").classList.toggle("cache", !!p.video); majBoutonFav();
   majBoutonPanier();
@@ -4232,7 +4236,8 @@ function afficher(tout, photos, res, albums, qualite) {
   const types = [...new Set(albums.map(a => a.type))].sort((a, b) => ordreSection(a) - ordreSection(b));
   const h = [];
   h.push(tableauDeBord(tout, photos, res, albums));
-  if (BIB_ACTIVE) h.push(`<div class="bib-barre"><button class="btn prim bib-ajout">➕ Ajouter des photos</button><span class="sub">Ajoutez vos nouvelles photos : elles rejoignent vos albums. Celles déjà là sont gardées sur l'appareil.</span></div>`);
+  if (BIB_ACTIVE) h.push(`<div class="bib-barre"><button class="btn prim bib-ajout">${LIB_AJOUT()}</button>`
+    + (surIOS ? `<button class="bib-ajout bib-flottant" aria-label="Importer depuis ma photothèque">📷 Importer</button>` : "") + `<span class="sub">Ajoutez vos nouvelles photos : elles rejoignent vos albums. Celles déjà là sont gardées sur l'appareil.</span></div>`);
   if (nbFichier) h.push(`<p class="note">⚠ ${nbFichier} photos n'ont pas de date de prise de vue : la date du fichier a été utilisée, leur classement peut être approximatif.</p>`);
   if (!gps) h.push(`<p class="note">Aucune photo n'est géolocalisée : les voyages sont devinés à partir des périodes très photographiées (« Période chargée »).</p>`);
   h.push(`<div id="depot"></div>`);
@@ -4248,7 +4253,7 @@ function afficher(tout, photos, res, albums, qualite) {
   if (nonLues) h.push(`<p class="note">${nonLues} photos n'ont pas pu être contrôlées (format que ce navigateur ne sait pas afficher, par exemple certains fichiers RAW).</p>`);
   h.push(`<details class="bloc outils"><summary>⚙️ Outils et réglages</summary>
     <div class="actions"><button class="btn" id="b-ranger">📁 Ranger toutes mes photos dans un nouveau dossier (par année et par voyage)</button>
-    <button class="btn" id="b-autre">${BIB_ACTIVE ? "➕ Ajouter des photos" : "↺ Analyser un autre dossier"}</button><button class="btn" id="b-csv">⬇ Télécharger la liste des photos (Excel)</button></div>
+    <button class="btn" id="b-autre">${BIB_ACTIVE ? LIB_AJOUT() : "↺ Analyser un autre dossier"}</button><button class="btn" id="b-csv">⬇ Télécharger la liste des photos (Excel)</button></div>
     ${window.showDirectoryPicker ? "" : `<p class="sub" style="font-size:13px">Le rangement automatique dans un dossier fonctionne avec Chrome ou Edge. Avec ce navigateur, vous pouvez télécharger chaque album en ZIP.</p>`}</details>
     <p id="etat-sauvegarde"></p>`);
   h.push(`<footer>Noms de lieux : GeoNames (CC-BY 4.0). Photos iPhone (HEIC) lues avec libheif (LGPL-3.0). Tout le traitement a lieu dans votre navigateur.</footer>`);
@@ -5549,9 +5554,9 @@ if (BIB_ACTIVE) bibCharger().then(L => {
   const nbV = L.filter(f => EXT_VIDEO.test(f.name)).length;
   $("#reprise").innerHTML = `<p>📱 Votre photothèque est gardée sur cet appareil : <b>${(L.length - nbV).toLocaleString("fr-FR")} photos${nbV ? ` et ${nbV} vidéo${nbV > 1 ? "s" : ""}` : ""}</b>.</p>
     <button class="gros" id="reprendre">Ouvrir mes albums</button>
-    <p class="petit">Pour ajouter vos nouvelles photos : bouton « ➕ Ajouter des photos » ci-dessous (ou dans vos albums). Seules les nouvelles sont analysées.</p>`;
+    <p class="petit">Pour ajouter vos nouvelles photos : bouton « ${LIB_AJOUT()} » ci-dessous (ou dans vos albums). Seules les nouvelles sont analysées.</p>`;
   $("#reprise").classList.remove("cache");
-  $("#choisir").textContent = "➕ Ajouter des photos";
+  $("#choisir").textContent = LIB_AJOUT();
   $("#reprendre").onclick = () => { AUTO_IA = true; $("#reprendre").textContent = "Ouverture…"; analyser(BIB_FICHIERS); };
 });
 document.addEventListener("click", e => {
@@ -6152,8 +6157,10 @@ function tpAdapterIOS() {
   if (!surIOS || window.showDirectoryPicker) return;
   const e = document.getElementById("entree");
   if (e) { e.removeAttribute("webkitdirectory"); e.removeAttribute("directory"); e.setAttribute("accept", "image/*,video/*"); }
-  const c = document.getElementById("choisir"); if (c) c.textContent = "Choisir mes photos";
-  const ou = document.querySelector("#zone .ou"); if (ou) ou.textContent = "Astuce : dans la photothèque, touchez « Sélectionner » puis glissez le doigt pour en choisir beaucoup d'un coup.";
+  const c = document.getElementById("choisir"); if (c) c.textContent = "📷 Importer depuis ma photothèque";
+  const ou = document.querySelector("#zone .ou");
+  if (ou) ou.innerHTML = "Dans le menu qui s'ouvre, choisissez <b>« Photothèque »</b>. Pour en prendre beaucoup d'un coup : touchez une photo puis faites glisser le doigt sur les suivantes (ou ouvrez un album et touchez « Sélectionner tout » quand il est proposé)."
+    + "<br><small>Si un bouton « Options » apparaît en haut de la photothèque, laissez « Lieu » activé : c'est ce qui permet de reconnaître vos voyages.</small>";
   const ra = document.querySelector(".rassure"); if (ra) ra.textContent = "🔒 Vos photos restent sur votre iPhone : rien n'est envoyé sur Internet, sauf ce que vous partagez.";
   const intro = document.querySelector("#accueil .intro"); if (intro) intro.textContent = "Choisissez les photos à trier : elles seront classées par voyage, période et année, et des albums tout prêts vous seront proposés.";
 }
