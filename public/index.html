@@ -476,6 +476,9 @@ button .obj{width:1.3em;height:1.3em;margin:-.3em .3em -.3em 0;vertical-align:-.
 .confettis i{position:absolute;top:-20px;width:9px;height:15px;border-radius:2px;animation:tombe linear forwards}
 @keyframes tombe{to{transform:translate(var(--x),105vh) rotate(var(--r));opacity:.9}}
 .btn.livre{border:1px solid #cbd5e1;background:#fff;padding:8px 14px}
+
+h2 .obj{width:1.35em;height:1.35em}
+#tp-bouton .obj-boite{width:1.6em;height:1.6em;margin:-.4em .1em -.4em .2em}
 </style>
 </head>
 <body>
@@ -6037,7 +6040,7 @@ async function tpRendreEnvoyes(Z) {
 function tpMajBouton() {
   const b = document.getElementById("tp-bouton"); if (!b) return;
   const n = TP.recus.filter(x => x.etat === "nouveau").length;
-  b.innerHTML = TP.moi ? `<span class="tp-av">${esc(TP.moi.compte.nom.slice(0, 1).toUpperCase())}</span>${esc(TP.moi.compte.nom)}${n ? `<i class="tp-badge">${n}</i>` : ""}`
+  b.innerHTML = TP.moi ? `<span class="tp-av">${esc(TP.moi.compte.nom.slice(0, 1).toUpperCase())}</span>${esc(TP.moi.compte.nom)}${n ? `${typeof obj === "function" ? obj("boite") : ""}<i class="tp-badge">${n}</i>` : ""}`
     : COMPTE_LOCAL ? `👤 Se reconnecter` : `👤 Se connecter`;
   const o = document.querySelector('.onglets [data-tp="recus"]');
   if (o) o.innerHTML = `📥 Reçues${n ? ` <i class="tp-badge">${n}</i>` : ""}`;
@@ -6282,9 +6285,9 @@ const OBJ = {"valise":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2
 const obj = (k, cls = "") => `<span class="obj obj-${k} ${cls}" aria-hidden="true">${OBJ[k] || ""}</span>`;
 const MOTION_OK = !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 // Les emojis de tête des boutons et titres sont remplacés par l'objet dessiné (l'emoji reste dans le texte, caché)
-const EMO_OBJ = [["📤", "carte"], ["📮", "carte"], ["📖", "carnet"], ["📔", "carnet"], ["🧭", "epingle"], ["🎬", "bobine"], ["✨", "baguette"], ["📚", "etiquette"], ["📭", "dort"]];
+const EMO_OBJ = [["📤", "carte"], ["📮", "carte"], ["📖", "carnet"], ["📔", "carnet"], ["🧭", "epingle"], ["🎬", "bobine"], ["✨", "baguette"], ["📚", "etiquette"], ["📭", "dort"], ["📥", "boite"], ["📅", "calendrier"]];
 const EMO_CAT = [["📅", "calendrier"], ["✈️", "valise"], ["🌍", "epingle"], ["🎬", "bobine"]];
-const SEL_OBJ = "button,h3,h4,summary,.cat-ic,.tp-vide p";
+const SEL_OBJ = "button,h2,h3,h4,summary,.cat-ic,.tp-vide p";
 function decorerObj(el) {
   if (el.querySelector(":scope > .obj") || el.closest("svg")) return;
   let t = el.firstChild;
