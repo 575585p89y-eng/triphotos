@@ -29,6 +29,9 @@ h1{margin:0;font-size:30px}h2{margin-top:44px;font-size:21px}
 .guide-masse .etape{background:#f1f5f9;border-radius:12px;padding:10px 12px;margin:8px 0}
 .guide-masse .act{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:6px;padding:0 6px;font-weight:600}
 .guide-masse .note{font-size:13.5px;color:#475569}
+.guide-masse .installer-rac{display:block;text-align:center;text-decoration:none;font-size:18px;margin:4px 0 10px;padding:16px 18px}
+.guide-masse details summary{cursor:pointer;color:#2563eb;font-weight:600}
+.guide-masse .fermer{background:#fff!important;box-shadow:0 2px 8px rgba(15,23,42,.2);z-index:2;position:sticky}
 .guide-masse .fermer{position:sticky;top:0;float:right;border:0;background:#f1f5f9;border-radius:50%;width:34px;height:34px;font-size:18px;cursor:pointer}
 .bib-flottant{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,calc(env(safe-area-inset-bottom) + 8px));z-index:800;border:0;border-radius:999px;background:#2563eb;color:#fff;font:inherit;font-size:16px;font-weight:700;padding:14px 20px;box-shadow:0 6px 20px rgba(37,99,235,.45);cursor:pointer}
 #resultats.cache .bib-flottant,body.tp-ouvert .bib-flottant{display:none}
@@ -6179,13 +6182,14 @@ tpAdapterIOS();
 tpDemarrer();
 
 /* ================================================================ Envoyer des photos en masse depuis l'app Photos (Raccourci Apple) */
+const LIEN_RACCOURCI = "https://www.icloud.com/shortcuts/b0c1f5aa93fc48169b6b28ec46d35a7b";
 function guideMasse() {
   document.querySelectorAll(".guide-masse").forEach(x => x.remove());
   const d = document.createElement("div"); d.className = "guide-masse";
   d.innerHTML = `<div><button class="fermer" aria-label="Fermer">✕</button>
     <h3>⚡ Envoyer des photos en masse à TriPhotos</h3>
     <p>Apple ne permet pas aux applis web de figurer dans le bouton « Partager » de l'app Photos. Le Raccourci « Envoyer à TriPhotos » contourne cette limite : il dépose les photos choisies dans un dossier de l'app Fichiers, que TriPhotos importe ensuite d'un coup.</p>
-    <p class="note">À créer une seule fois (5 minutes). Les intitulés peuvent varier un peu selon la version d'iOS.</p>
+    <p class="note">À installer une seule fois (1 minute).</p>
 
     <h4>1. Créer le dossier « TriPhotos »</h4>
     <div class="etape"><ol>
@@ -6193,8 +6197,14 @@ function guideMasse() {
       <li>Appuyez longuement sur un espace vide → <b>Nouveau dossier</b> → nommez-le <b>TriPhotos</b>.</li>
     </ol><p class="note">« Sur mon iPhone » plutôt qu'iCloud Drive : les photos ne repartent pas sur Internet.</p></div>
 
-    <h4>2. Créer le Raccourci « Envoyer à TriPhotos »</h4>
-    <div class="etape"><ol>
+    <h4>2. Installer le Raccourci « Envoyer à TriPhotos »</h4>
+    <div class="etape">
+      <a class="gros installer-rac" href="${LIEN_RACCOURCI}" target="_blank" rel="noopener">⚡ Installer le Raccourci en un toucher</a>
+      <ol><li>Touchez le bouton ci-dessus : l'app Raccourcis s'ouvre.</li>
+        <li>Touchez <b>« Ajouter le raccourci »</b>.</li>
+        <li>Si l'iPhone demande où enregistrer les photos (au premier envoi par exemple), choisissez <b>Sur mon iPhone › TriPhotos</b>.</li></ol>
+    </div>
+    <details class="etape"><summary>Ou créer le Raccourci soi-même</summary><ol>
       <li>Ouvrez l'app <b>Raccourcis</b> → touchez <b>+</b> en haut à droite.</li>
       <li>Touchez le nom en haut et appelez-le <b>Envoyer à TriPhotos</b>.</li>
       <li>Touchez le bouton <b>ⓘ</b> (ou la petite flèche à côté du nom) → activez <b>Afficher dans la feuille de partage</b>. Une ligne <span class="act">Recevoir … de Feuille de partage</span> apparaît : touchez le premier mot bleu et ne gardez que <b>Images</b> et <b>Médias</b>.</li>
@@ -6202,7 +6212,7 @@ function guideMasse() {
       <li>Touchez la petite flèche <b>›</b> de cette action : <b>désactivez « Demander où enregistrer »</b>, choisissez le dossier <b>Sur mon iPhone › TriPhotos</b>, et activez l'option qui <b>remplace</b> un fichier déjà présent (pour ne pas avoir de doublons).</li>
       <li>Ajoutez enfin l'action <span class="act">Afficher la notification</span> avec le texte : <i>Photos prêtes : ouvrez TriPhotos → Importer → Choisir un fichier → TriPhotos</i>.</li>
       <li>Touchez <b>OK</b>.</li>
-    </ol></div>
+    </ol><p class="note">Sur les iOS les plus récents, l'app Raccourcis propose une zone « Décrivez une modification » : vous pouvez y écrire « Recevoir les photos et vidéos depuis la feuille de partage, puis les enregistrer sans demander dans le dossier TriPhotos de Fichiers, sur mon iPhone, en remplaçant les fichiers déjà présents, puis afficher une notification ».</p></details>
 
     <h4>3. À chaque fois : envoyer des photos</h4>
     <div class="etape"><ol>
