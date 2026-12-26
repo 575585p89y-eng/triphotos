@@ -479,6 +479,8 @@ button .obj{width:1.3em;height:1.3em;margin:-.3em .3em -.3em 0;vertical-align:-.
 
 h2 .obj{width:1.35em;height:1.35em}
 #tp-bouton .obj-boite{width:1.6em;height:1.6em;margin:-.4em .1em -.4em .2em}
+.alerte-leger{background:#fef3c7;border:1px solid #f59e0b;border-radius:12px;padding:10px 14px;color:#78350f}
+.bib-qualite{flex-basis:100%;font-size:13.5px!important}
 </style>
 </head>
 <body>
@@ -1342,6 +1344,7 @@ async function memoriserFichier(p, fh) {   // après un déplacement, le fichier
    à la prochaine ouverture, albums et photos sont là sans rien re-choisir. Seules les nouvelles photos sont à ajouter. */
 const BIB_ACTIVE = !window.showDirectoryPicker;
 const LIB_AJOUT = () => surIOS ? "📷 Importer depuis ma photothèque" : "➕ Ajouter des photos";
+let BIB_LEGERS = new Set(), BIB_MODE = null;
 let BIB = null, BIB_CLES = new Set(), BIB_FICHIERS = [], BIB_TAILLE = 0, BIB_EN_COURS = false;
 const nomBib = () => COMPTE_LOCAL ? "tri-photos-bib-" + COMPTE_LOCAL.id : "tri-photos-bib";
 function ouvrirBib() {
@@ -1354,11 +1357,12 @@ async function bibTx(mode, fn) {
 const cleBib = f => `${f.name}|${f._taille || f.size}`;
 async function bibCharger() {
   let L = []; try { L = (await bibTx("readonly", st => st.getAll())) || []; } catch (e) { return []; }
-  BIB_CLES = new Set(); BIB_TAILLE = 0;
+  BIB_CLES = new Set(); BIB_LEGERS = new Set(); BIB_TAILLE = 0;
+  try { BIB_MODE = await lireReglage("bibMode"); } catch (e) {}
   BIB_FICHIERS = L.map(r => {
     const f = new File([r.blob], r.nom, {type: r.type, lastModified: r.lastModified});
     try { Object.assign(f, {_cle: r.cle, _taille: r.taille, _instant: r.instant || null, _leger: !!r.leger, _chemin: r.nom}); } catch (e) {}
-    BIB_CLES.add(r.k); BIB_TAILLE += r.blob.size || 0; return f;
+    BIB_CLES.add(r.k); if (r.leger) BIB_LEGERS.add(r.k); BIB_TAILLE += r.blob.size || 0; return f;
   });
   return BIB_FICHIERS;
 }
@@ -1386,17 +1390,18 @@ async function bibCopie(f, leger) {
   return {k: cleBib(f), cle: cleFichier(f), nom: f.name, type, lastModified: f.lastModified, taille: f._taille || f.size, instant, leger: estLeger, blob};
 }
 async function bibGarder(fichiers) {
-  fichiers = fichiers.filter(f => f && !BIB_CLES.has(cleBib(f)));
-  if (!fichiers.length || BIB_EN_COURS) return;
   let mode = await lireReglage("bibMode");
+  fichiers = fichiers.filter(f => f && (!BIB_CLES.has(cleBib(f)) || (mode === "origine" && BIB_LEGERS.has(cleBib(f)) && !f._leger)));
+  if (!fichiers.length || BIB_EN_COURS) return;
   if (!mode) {
     const nbV = fichiers.filter(f => EXT_VIDEO.test(f.name)).length, total = fichiers.reduce((t, f) => t + f.size, 0);
-    const leg = (fichiers.length - nbV) * 0.35e6 + nbV * 0.03e6, txt = o => o >= 1e9 ? (o / 1e9).toFixed(1).replace(".", ",") + " Go" : Math.max(1, Math.round(o / 1e6)) + " Mo";
+    const leg = fichiers.reduce((t, f) => t + Math.min(f.size, EXT_VIDEO.test(f.name) ? 0.03e6 : 0.35e6), 0), txt = o => o >= 1e9 ? (o / 1e9).toFixed(1).replace(".", ",") + " Go" : Math.max(1, Math.round(o / 1e6)) + " Mo";
     const installee = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-    mode = await tpDemander(`Garder vos photos dans TriPhotos, sur cet appareil, pour ne plus avoir à les choisir à chaque ouverture ?\n\n• Version allégée (recommandé) : environ ${txt(leg)}. Les photos restent belles à l'écran ; les vidéos sont gardées en aperçu seulement.\n• Qualité d'origine : environ ${txt(total)}.`
+    mode = await tpDemander(`Garder vos photos dans TriPhotos, sur cet appareil, pour ne plus avoir à les choisir à chaque ouverture ?\n\n• Version allégée (recommandé) : environ ${txt(leg)}. Les photos restent belles à l'écran (1 600 pixels) ; les vidéos sont gardées en aperçu seulement.\n• Qualité d'origine : environ ${txt(total)}.\n\nDans les deux cas, vos originaux ne bougent pas : ils restent dans l'app Photos de l'iPhone (et dans Photos iCloud si elle est activée). TriPhotos n'en garde qu'une copie et ne supprime jamais rien tout seul.\nEn version allégée, ce que vous partagez ou mettez dans un livre photo depuis TriPhotos part en version allégée : parfait pour l'écran, un peu juste pour un grand tirage. Vous pourrez passer en qualité d'origine plus tard.`
       + (installee ? "" : "\n\nAstuce : ajoutez TriPhotos à l'écran d'accueil (Partager → « Sur l'écran d'accueil ») pour que Safari ne les efface jamais."), "Version allégée", "Qualité d'origine") ? "leger" : "origine";
     await ecrireReglageBrut("bibMode", mode);
   }
+  BIB_MODE = mode;
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   BIB_EN_COURS = true;
   const suivi = tpSuivi(`📱 Mise en mémoire de ${fichiers.length} ${fichiers.length > 1 ? "éléments" : "élément"} sur cet appareil — laissez l'appli ouverte`, fichiers.length);
@@ -1404,7 +1409,7 @@ async function bibGarder(fichiers) {
   await Promise.all([0, 1].map(async () => {
     while (k < fichiers.length && !erreur) {
       const f = fichiers[k++];
-      try { const r = await bibCopie(f, mode === "leger"); await bibTx("readwrite", st => st.put(r, r.k)); BIB_CLES.add(r.k); BIB_TAILLE += r.blob.size || 0; }
+      try { const r = await bibCopie(f, mode === "leger"); await bibTx("readwrite", st => st.put(r, r.k)); BIB_CLES.add(r.k); if (r.leger) BIB_LEGERS.add(r.k); else BIB_LEGERS.delete(r.k); BIB_TAILLE += r.blob.size || 0; }
       catch (e) { erreur = e; }
       suivi.avance(++fait); suivi.octets(fait, fichiers.length);
     }
@@ -1416,7 +1421,7 @@ async function bibGarder(fichiers) {
 }
 async function bibEffacer() {
   if (!(await tpDemander("Effacer de cet appareil les photos gardées par TriPhotos ? (Vos photos dans l'app Photos ne sont pas touchées. Vos noms d'événements, albums créés et coups de cœur sont conservés.)", "Effacer", "Annuler"))) return;
-  await bibTx("readwrite", st => st.clear()); BIB_CLES = new Set(); BIB_FICHIERS = []; BIB_TAILLE = 0;
+  await bibTx("readwrite", st => st.clear()); BIB_CLES = new Set(); BIB_LEGERS = new Set(); BIB_MODE = null; BIB_FICHIERS = []; BIB_TAILLE = 0;
   await ecrireReglageBrut("bibMode", null);
   avis("Photos gardées effacées de cet appareil."); majEtatSauvegarde();
 }
@@ -4291,7 +4296,8 @@ function afficher(tout, photos, res, albums, qualite) {
   const h = [];
   h.push(tableauDeBord(tout, photos, res, albums));
   if (BIB_ACTIVE) h.push(`<div class="bib-barre"><button class="btn prim bib-ajout">${LIB_AJOUT()}</button>${surIOS ? `<button class="btn masse-b">⚡ Envoyer en masse depuis Photos</button>` : ""}`
-    + (surIOS ? `<button class="bib-ajout bib-flottant" aria-label="Importer depuis ma photothèque">📷 Importer</button>` : "") + `<span class="sub">Ajoutez vos nouvelles photos : elles rejoignent vos albums. Celles déjà là sont gardées sur l'appareil.</span></div>`);
+    + (surIOS ? `<button class="bib-ajout bib-flottant" aria-label="Importer depuis ma photothèque">📷 Importer</button>` : "") + `<span class="sub">Ajoutez vos nouvelles photos : elles rejoignent vos albums. Celles déjà là sont gardées sur l'appareil.</span>`
+    + (BIB_MODE === "leger" ? `<span class="sub bib-qualite">Gardées en <b>version allégée</b> · vos originaux restent dans l'app Photos. <button class="btn lien bib-origine">Passer en qualité d'origine</button></span>` : "") + `</div>`);
   if (nbFichier) h.push(`<p class="note">⚠ ${nbFichier} photos n'ont pas de date de prise de vue : la date du fichier a été utilisée, leur classement peut être approximatif.</p>`);
   if (!gps) h.push(`<p class="note">Aucune photo n'est géolocalisée : les voyages sont devinés à partir des périodes très photographiées (« Période chargée »).</p>`);
   h.push(`<div id="depot"></div>`);
@@ -4735,6 +4741,7 @@ async function panneauIphone(Z, bouton) {
   Z.innerHTML = `<div class="iphone"><h4>📱 Supprimer aussi ces photos sur votre iPhone</h4>
     <p>L'appli prépare un petit fichier avec l'heure exacte de chaque photo. Sur l'iPhone, un <b>Raccourci</b> (l'application « Raccourcis » d'Apple) retrouve ces photos et les supprime d'un coup.
     Elles vont dans <b>« Supprimés récemment »</b> : vous pouvez les récupérer pendant 30 jours.</p>
+    ${liste.some(x => x.f && x.f._leger) ? `<p class="alerte-leger">⚠️ <b>Attention :</b> TriPhotos ne garde qu'une <b>version allégée</b> de ${liste.filter(x => x.f && x.f._leger).length} de ces photos. Si vous les supprimez de l'iPhone, l'original disparaît (récupérable 30 jours dans « Supprimés récemment », puis définitivement). Gardez-les seulement si elles sont aussi sauvegardées ailleurs (Photos iCloud, ordinateur), ou passez d'abord en qualité d'origine.</p>` : ""}
     <p><b>Quelles photos ?</b></p>
     <div class="iphone-dos">${DOS.filter(([n]) => par.has(n)).map(([n, l, c]) => `<label><input type="checkbox" value="${esc(n)}"${c ? " checked" : ""}> ${l} : <b>${par.get(n)}</b></label>`).join("")}</div>
     ${par.has("panier") ? `<p class="sub">📋 Liste choisie dans vos albums : <button class="btn lien ip-voir">voir / retirer des photos</button> · <button class="btn lien ip-vider">vider la liste</button></p><div class="ip-liste"></div>` : ""}
@@ -5616,6 +5623,12 @@ if (BIB_ACTIVE) bibCharger().then(L => {
 });
 document.addEventListener("click", e => {
   if (e.target.closest(".bib-ajout")) $("#entree").click();
+  if (e.target.closest(".bib-origine")) (async () => {
+    if (!(await tpDemander("Passer en qualité d'origine ?\n\nLes prochaines photos seront gardées telles quelles. Pour remplacer les copies allégées déjà gardées, choisissez à nouveau ces photos dans votre photothèque (vous pouvez toutes les sélectionner) : chaque original remplacera sa copie, sans créer de doublon.\n\nCela prend plus de place sur le téléphone.", "Choisir mes photos", "Annuler"))) return;
+    await ecrireReglageBrut("bibMode", "origine"); BIB_MODE = "origine";
+    document.querySelectorAll(".bib-qualite").forEach(x => x.remove());
+    $("#entree").click();
+  })();
   if (e.target.closest(".bib-effacer")) bibEffacer();
   if (e.target.closest(".masse-b")) guideMasse();
 });
