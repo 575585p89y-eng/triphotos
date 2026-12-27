@@ -484,6 +484,9 @@ h2 .obj{width:1.35em;height:1.35em}
 .comm{flex-wrap:wrap}.comm input{min-width:200px}
 @media (max-width:700px){#visionneuse img,#visionneuse video{max-height:58vh}.vis-bas{max-height:40vh;overflow-y:auto}.comm input{flex-basis:100%}.comm .btn{flex:1 1 auto;padding:9px 10px}}
 body:has(#visionneuse:not(.cache)) .bib-flottant,body:has(#visionneuse:not(.cache)) #tp-bouton{display:none}
+
+html.natif .masse-b, html.natif .installer-rac, html.natif .iphone-guide { display: none !important; }
+#visionneuse .lire-natif { font-size: 17px; }
 </style>
 </head>
 <body>
@@ -1347,7 +1350,9 @@ async function memoriserFichier(p, fh) {   // après un déplacement, le fichier
    Sans accès à un dossier (Safari), les photos choisies sont gardées dans la mémoire de l'appli :
    à la prochaine ouverture, albums et photos sont là sans rien re-choisir. Seules les nouvelles photos sont à ajouter. */
 const BIB_ACTIVE = !window.showDirectoryPicker;
-const LIB_AJOUT = () => surIOS ? "📷 Importer depuis ma photothèque" : "➕ Ajouter des photos";
+const NATIF = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.natif);   // app iPhone Clic & Clap
+const natif = (cmd, o = {}) => window.webkit.messageHandlers.natif.postMessage({cmd, ...o});
+const LIB_AJOUT = () => NATIF ? "🔄 Ranger mes nouvelles photos" : surIOS ? "📷 Importer depuis ma photothèque" : "➕ Ajouter des photos";
 let BIB_LEGERS = new Set(), BIB_MODE = null;
 let BIB = null, BIB_CLES = new Set(), BIB_FICHIERS = [], BIB_TAILLE = 0, BIB_EN_COURS = false;
 const nomBib = () => COMPTE_LOCAL ? "tri-photos-bib-" + COMPTE_LOCAL.id : "tri-photos-bib";
@@ -1365,7 +1370,7 @@ async function bibCharger() {
   try { BIB_MODE = await lireReglage("bibMode"); } catch (e) {}
   BIB_FICHIERS = L.map(r => {
     const f = new File([r.blob], r.nom, {type: r.type, lastModified: r.lastModified});
-    try { Object.assign(f, {_cle: r.cle, _taille: r.taille, _instant: r.instant || null, _leger: !!r.leger, _chemin: r.nom}); } catch (e) {}
+    try { Object.assign(f, {_cle: r.cle, _taille: r.taille, _instant: r.instant || null, _leger: !!r.leger, _chemin: r.nom, _natif: r.natif || null, _meta: r.meta || null}); } catch (e) {}
     BIB_CLES.add(r.k); if (r.leger) BIB_LEGERS.add(r.k); BIB_TAILLE += r.blob.size || 0; return f;
   });
   return BIB_FICHIERS;
@@ -1391,7 +1396,7 @@ async function bibCopie(f, leger) {
       }
     } catch (e) { blob = f; type = f.type || type; estLeger = false; }   // format non convertible : on garde l'original
   }
-  return {k: cleBib(f), cle: cleFichier(f), nom: f.name, type, lastModified: f.lastModified, taille: f._taille || f.size, instant, leger: estLeger, blob};
+  return {k: cleBib(f), cle: cleFichier(f), nom: f.name, type, lastModified: f.lastModified, taille: f._taille || f.size, instant, leger: estLeger, blob, natif: f._natif || null, meta: f._meta || null};
 }
 async function bibGarder(fichiers) {
   let mode = await lireReglage("bibMode");
@@ -1623,6 +1628,11 @@ async function lirePhoto(f) {
   // Capture d'écran : nom explicite, ou image PNG sans appareil photo ni GPS
   if (/screen.?shot|capture.{0,3}d.?[ée]cran|bildschirmfoto|captura|schermata|snapshot_|^scr_/i.test(f.name)
       || (/\.png$/i.test(f.name) && !p.appareil && p.lat == null)) p.capture = true;
+  if (f._meta) {   // photo venue directement de la photothèque (app iPhone)
+    if (p.src !== "exif" && f._meta.d) { p.date = new Date(f._meta.d); p.src = "exif"; }
+    if (p.lat == null && f._meta.la != null) { p.lat = f._meta.la; p.lon = f._meta.lo; }
+    if (f._meta.cap) p.capture = true;
+  }
   return p;
 }
 
@@ -1698,6 +1708,11 @@ async function lireVideo(f) {
   if (!v.date) { const dn = dateDuNom(f.name); if (dn) { v.date = dn; v.src = "nom"; } else { v.date = new Date(f.lastModified); v.src = "fichier"; } }
   if (r.lat != null) { v.lat = r.lat; v.lon = r.lon; }
   if (r.duree) v.duree = r.duree;
+  if (f._meta) {   // vidéo venue directement de la photothèque (app iPhone) : on n'en garde que l'image, les infos viennent de Photos
+    if (f._meta.d) { v.date = new Date(f._meta.d); v.src = "video"; }
+    if (f._meta.la != null) { v.lat = f._meta.la; v.lon = f._meta.lo; }
+    if (f._meta.du != null) v.duree = f._meta.du;
+  }
   return v;
 }
 const memoriserVideos = vs => { if (vs.length) base("photos", "readwrite", st => { for (const v of vs) st.put({video: true, date: +v.date, src: v.src, lat: v.lat, lon: v.lon, duree: v.duree, mini: v.mini || null}, v.cle); }); };
@@ -5253,7 +5268,7 @@ function rendreAlbums(albums) {
     art.className = "album"; art.id = a.id;
     art.innerHTML = `<div class="tete"><div><span class="badge"${COUL_TYPE[a.type] ? ` style="background:${COUL[COUL_TYPE[a.type]]};color:#fff"` : ""}>${esc(a.type)}</span>${badgeSaison(a)}<br><h3>${esc(a.titre)}</h3><p>${esc(a.description)}</p>
       <p class="meta">${a.favoris ? `${a.selection.length} photos marquées ❤️ (cliquez sur 🤍 sous une photo ou dans l'agrandissement)` : a.perso ? `${a.selection.length} photos choisies par vous · créé à partir de « ${esc(a.perso.source || "")} »` : `${a.selection.length} photos sélectionnées sur ${a.photos.length}`} · cliquez sur une photo pour l'agrandir</p></div>
-      <div class="actions"><button class="btn deplacer-alb" title="Une photo n'est pas dans le bon album ? Déplacez-la">🔀 Déplacer des photos</button>${a.groupe && a.groupe.type === "voyage" ? `<button class="btn prim fiche-v">🧭 Fiche voyage</button>` : ""}${a.groupe && a.photos.filter(p => p.lat == null || p.gpsManuel).length >= a.photos.length / 2 ? `<button class="btn lieu-m">📍 ${a.photos.some(p => p.gpsManuel) ? "Changer le lieu" : "Indiquer le lieu"}</button>` : ""}${BIB_ACTIVE && a.photos.some(p => p.file && p.file._leger) ? `<button class="btn orig-alb" title="Remplacer les copies allégées de cet album par les originaux">⬆️ Album en qualité d'origine</button>` : ""}<button class="btn livre">📖 Livre photo</button><button class="btn diapo-b">▶ Diaporama</button><button class="btn site-b" title="Un fichier unique à envoyer : il s'ouvre sur n'importe quel téléphone ou ordinateur">🌐 Mini-site à partager</button><button class="btn prim tp-seul partage-alb" title="Envoyer cet album à un membre de votre famille ou à un proche, en un clic">📤 Partager</button><button class="btn iphone-alb" title="Choisir des photos de cet album (ou tout l'album) à supprimer de votre iPhone">📱 Supprimer de l'iPhone…</button>`
+      <div class="actions"><button class="btn deplacer-alb" title="Une photo n'est pas dans le bon album ? Déplacez-la">🔀 Déplacer des photos</button>${a.groupe && a.groupe.type === "voyage" ? `<button class="btn prim fiche-v">🧭 Fiche voyage</button>` : ""}${a.groupe && a.photos.filter(p => p.lat == null || p.gpsManuel).length >= a.photos.length / 2 ? `<button class="btn lieu-m">📍 ${a.photos.some(p => p.gpsManuel) ? "Changer le lieu" : "Indiquer le lieu"}</button>` : ""}${BIB_ACTIVE && a.photos.some(p => p.file && p.file._leger) ? `<button class="btn orig-alb" title="Remplacer les copies allégées de cet album par les originaux">⬆️ Album en qualité d'origine</button>` : ""}${NATIF ? `<button class="btn alb-photos" title="Créer cet album dans l'app Photos de l'iPhone">📲 Créer dans Photos</button>` : ""}<button class="btn livre">📖 Livre photo</button><button class="btn diapo-b">▶ Diaporama</button><button class="btn site-b" title="Un fichier unique à envoyer : il s'ouvre sur n'importe quel téléphone ou ordinateur">🌐 Mini-site à partager</button><button class="btn prim tp-seul partage-alb" title="Envoyer cet album à un membre de votre famille ou à un proche, en un clic">📤 Partager</button><button class="btn iphone-alb" title="Choisir des photos de cet album (ou tout l'album) à supprimer de votre iPhone">📱 Supprimer de l'iPhone…</button>`
       + (a.groupe && (a.groupe.type === "voyage" || a.groupe.type === "evenement") ? `<button class="btn couper-b">✂️ Couper / fusionner</button>` : "")
       + (a.favoris ? "" : `<button class="btn prim creer-alb">${a.perso ? "✏️ Modifier mon album" : "⭐ Créer mon album"}</button>`)
       + (a.perso && !a.favoris ? `<button class="btn suppr-alb">🗑️ Supprimer</button>` : "") + `<button class="btn zip-sel">⬇ Les ${a.selection.length} ${a.perso ? "photos" : "meilleures"} (ZIP)</button>`
@@ -6427,6 +6442,175 @@ async function bibOriginaux(fichiers) {
 }
 document.querySelector("#visionneuse .orig-vue").addEventListener("click", e => { e.stopPropagation(); if (photoVue) origChoisir([photoVue]); });
 document.getElementById("entree-orig").addEventListener("change", e => { const l = [...e.target.files]; if (l.length) bibOriginaux(l); });
+
+/* ================================================================ App iPhone : accès direct à la photothèque */
+if (NATIF) (() => {
+  const b64Blob = async (b64, type = "image/jpeg") => (await fetch(`data:${type};base64,${b64}`)).blob();
+  const tailleDe = id => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return 1e9 + h; };   // repère stable par photo
+  let EN_COURS = false, DERNIER_NB = null;
+
+  async function importer(nouveaux) {
+    await ecrireReglageBrut("bibMode", "leger"); BIB_MODE = "leger";
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+    const nV = nouveaux.filter(x => x.v).length;
+    const suivi = tpSuivi(`📷 ${nouveaux.length.toLocaleString("fr-FR")} ${nouveaux.length > 1 ? "nouveaux éléments" : "nouvel élément"} de votre photothèque${nV ? ` (dont ${nV} vidéo${nV > 1 ? "s" : ""})` : ""} — laissez l'appli ouverte`, nouveaux.length);
+    let fait = 0, k = 0, erreur = null, rates = 0;
+    BIB_EN_COURS = true;
+    await Promise.all([0, 1, 2].map(async () => {
+      while (k < nouveaux.length && !erreur) {
+        const x = nouveaux[k++];
+        try {
+          const r = await natif("image", {id: x.id, cote: x.v ? 800 : 1600});
+          let nom = r.nom || (x.v ? "VIDEO.MOV" : "IMG.JPG");
+          if (!x.v) nom = nom.replace(/\.[^.]+$/, "") + ".JPG";
+          const taille = tailleDe(x.id), blob = await b64Blob(r.b64);
+          const rec = {k: `${nom}|${taille}`, cle: "natif|" + x.id, nom, type: "image/jpeg", lastModified: Math.round(x.d || Date.now()), taille, instant: null, leger: true, blob,
+            natif: x.id, meta: {d: x.d || null, la: x.la ?? null, lo: x.lo ?? null, du: x.du ?? null, cap: !!x.cap}};
+          await bibTx("readwrite", st => st.put(rec, rec.k)); BIB_CLES.add(rec.k); BIB_LEGERS.add(rec.k); BIB_TAILLE += blob.size;
+        } catch (e) { if (/quota/i.test((e.name || "") + e.message)) erreur = e; else rates++; }
+        suivi.avance(++fait); suivi.octets(fait, nouveaux.length);
+      }
+    }));
+    BIB_EN_COURS = false;
+    if (erreur) suivi.fin("⚠️ Plus assez de place sur l'iPhone : une partie des photos n'a pas pu être rangée. Libérez de l'espace, puis réessayez.", true);
+    else suivi.fin(`✅ ${(fait - rates).toLocaleString("fr-FR")} ${fait - rates > 1 ? "éléments rangés" : "élément rangé"}.` + (rates ? ` ${rates} n'ont pas pu être lus (photo iCloud pas encore téléchargée ?) : ils seront réessayés la prochaine fois.` : ""), !!rates && rates === fait);
+  }
+
+  async function ouvrir(bouton) {
+    if (EN_COURS) return; EN_COURS = true;
+    const t0 = bouton ? bouton.textContent : ""; if (bouton) bouton.textContent = "Lecture de la photothèque…";
+    try {
+      let e = await natif("etat");
+      if (e.autorisation === "inconnu") e = await natif("autoriser");
+      if (e.autorisation === "refuse" || e.autorisation === "restreint") {
+        if (await tpDemander("Clic & Clap n'a pas accès à vos photos.\n\nDans les Réglages de l'iPhone : Clic & Clap → Photos → « Accès complet ».", "Ouvrir les Réglages", "Plus tard")) natif("reglages");
+        return;
+      }
+      const liste = await natif("lister"); DERNIER_NB = liste.length;
+      await bibCharger();
+      const presents = new Set(liste.map(x => x.id)), parId = new Map();
+      for (const f of BIB_FICHIERS) if (f._natif) parId.set(f._natif, f);
+      const disparus = [...parId.keys()].filter(id => !presents.has(id));   // supprimées de Photos depuis la dernière fois
+      if (disparus.length) await bibTx("readwrite", st => { for (const id of disparus) st.delete(cleBib(parId.get(id))); });
+      const nouveaux = liste.filter(x => !parId.has(x.id));
+      if (nouveaux.length) await importer(nouveaux);
+      if (nouveaux.length || disparus.length) await bibCharger();
+      if (e.autorisation === "limite") avis("Clic & Clap ne voit qu'une partie de vos photos (accès limité). Pour tout ranger : Réglages → Clic & Clap → Photos → « Accès complet ».");
+      if (!BIB_FICHIERS.length) { avis("Aucune photo trouvée dans votre photothèque."); return; }
+      AUTO_IA = true; analyser(BIB_FICHIERS);
+    } catch (err) { avis("⚠️ " + (err && err.message || err)); }
+    finally { EN_COURS = false; if (bouton && bouton.isConnected) bouton.textContent = t0; }
+  }
+  window.natifOuvrir = ouvrir;
+  // « Choisir mes photos », « Ouvrir mes albums », « Ranger mes nouvelles photos » : la photothèque arrive toute seule, sans rien choisir
+  document.addEventListener("click", e => {
+    const t = e.target.closest("#choisir, #reprendre, .bib-ajout, #b-autre");
+    if (!t) return;
+    e.stopImmediatePropagation(); e.preventDefault(); ouvrir(t);
+  }, true);
+  const ch = $("#choisir"); if (ch) ch.textContent = "📷 Ranger ma photothèque";
+  // retour dans l'appli : on signale les nouvelles photos
+  window.natifPremierPlan = async () => {
+    if (EN_COURS || DERNIER_NB == null) return;
+    try { const l = await natif("lister"); const n = l.length - DERNIER_NB; if (n > 0) avis(`📷 ${n} ${n > 1 ? "nouvelles photos" : "nouvelle photo"} dans votre photothèque : touchez « ${LIB_AJOUT()} » pour les ranger.`); } catch (e) {}
+  };
+
+  // Qualité d'origine : récupérée directement dans Photos, sans rien re-choisir
+  origChoisir = async function (cible) {
+    const liste = (cible ? cible.map(p => p.file) : BIB_FICHIERS).filter(f => f && f._natif && f._leger && !EXT_VIDEO.test(f.name));
+    if (!liste.length) { avis("Rien à remettre en qualité d'origine."); return; }
+    const tous = ETAT ? [...ETAT.tout, ...(ETAT.videos || [])] : [], parCle = new Map();
+    for (const p of tous) if (p.file) parCle.set(cleBib(p.file), p);
+    const suivi = tpSuivi("⬆️ Originaux récupérés depuis Photos", liste.length);
+    let ok = 0, k = 0, rates = 0, erreur = null;
+    for (const f of liste) {
+      try {
+        const r = await natif("original", {id: f._natif});
+        const nf = new File([await b64Blob(r.b64)], f.name, {type: "image/jpeg", lastModified: f.lastModified});
+        Object.assign(nf, {_taille: f._taille, _cle: f._cle, _natif: f._natif, _meta: f._meta, _instant: null, _chemin: f.name});
+        const rec = await bibCopie(nf, false); await bibTx("readwrite", st => st.put(rec, rec.k)); BIB_LEGERS.delete(rec.k); nf._leger = false; ok++;
+        const c = cleBib(nf), p = parCle.get(c); if (p) p.file = nf;
+        const j = BIB_FICHIERS.findIndex(x => cleBib(x) === c); if (j >= 0) BIB_FICHIERS[j] = nf;
+      } catch (e) { if (/quota/i.test((e.name || "") + e.message)) { erreur = e; break; } rates++; }
+      suivi.avance(++k); suivi.octets(k, liste.length);
+    }
+    if (erreur) suivi.fin("⚠️ Plus assez de place sur l'iPhone pour garder les originaux. Libérez de l'espace, puis réessayez.", true);
+    else suivi.fin(`✅ ${ok} ${ok > 1 ? "photos remises" : "photo remise"} en qualité d'origine.` + (rates ? ` ${rates} n'ont pas pu être lues.` : ""), !ok);
+    if (ok) {
+      if (photoVue && !$("#visionneuse").classList.contains("cache")) voir(photoVue);
+      if (!BIB_LEGERS.size) document.querySelectorAll(".bib-qualite").forEach(x => x.remove());
+      document.querySelectorAll(".orig-alb").forEach(b => { const a = ETAT.vue.albums.find(x => x.id === b.closest(".album").id); if (a && !a.photos.some(p => p.file && p.file._leger)) b.remove(); });
+    }
+  };
+
+  // Visionneuse : photo affichée en grand depuis Photos, vidéo lue avec le lecteur de l'iPhone
+  const vis = $("#visionneuse"), bl = document.createElement("button");
+  bl.className = "btn prim lire-natif cache"; bl.textContent = "▶ Regarder la vidéo";
+  vis.querySelector(".orig-vue").before(bl);
+  bl.addEventListener("click", e => { e.stopPropagation(); if (photoVue && photoVue.file && photoVue.file._natif) natif("lireVideo", {id: photoVue.file._natif}).catch(err => avis("⚠️ " + err.message)); });
+  vis.querySelector("img").addEventListener("click", e => { if (photoVue && photoVue.video && photoVue.file && photoVue.file._natif) { e.stopPropagation(); bl.click(); } });
+  const voir0 = voir;
+  voir = function (p, focus) {
+    voir0(p, focus);
+    const n = p && p.file && p.file._natif;
+    bl.classList.toggle("cache", !(n && p.video));
+    if (n && p.video) { vis.querySelector(".orig-vue").classList.add("cache"); const t = vis.querySelector("p"); t.textContent = t.textContent.replace(/ · 🎬 vidéo gardée en aperçu.*$/, " · ▶ touchez l'image pour la regarder"); }
+    else if (n && p.file._leger) natif("image", {id: n, cote: 2560}).then(r => { if (photoVue === p) vis.querySelector("img").src = "data:image/jpeg;base64," + r.b64; }).catch(() => {});
+  };
+
+  // Supprimer de l'iPhone : directement, sans Raccourci (l'iPhone demande confirmation, « Supprimés récemment » 30 jours)
+  const panneau0 = panneauIphone;
+  panneauIphone = async function (Z, bouton) {
+    if (Z.dataset.ouvert) { Z.innerHTML = ""; Z.dataset.ouvert = ""; return; }
+    Z.dataset.ouvert = "1";
+    const tous = ETAT.vue ? [...new Set([...ETAT.vue.tout, ...(ETAT.videos || [])])] : [];
+    const liste = tous.filter(estPanier).filter(p => p.file && p.file._natif);
+    if (!liste.length) { Z.innerHTML = `<div class="iphone"><p>Aucune photo à supprimer pour l'instant. Sur n'importe quel album, touchez « 📱 Supprimer de l'iPhone… » et choisissez les photos (ou l'album entier). C'est aussi possible photo par photo, quand elle est agrandie.</p></div>`; return; }
+    const nV = liste.filter(p => p.video).length, nP = liste.length - nV;
+    Z.innerHTML = `<div class="iphone"><h4>📱 Supprimer ces photos de votre iPhone</h4>
+      <p>${nP ? `<b>${nP}</b> photo${nP > 1 ? "s" : ""}` : ""}${nP && nV ? " et " : ""}${nV ? `<b>${nV}</b> vidéo${nV > 1 ? "s" : ""}` : ""} choisie${liste.length > 1 ? "s" : ""} dans vos albums.</p>
+      <p>Elles partent dans <b>« Supprimés récemment »</b> de l'app Photos : vous pouvez les récupérer pendant 30 jours. L'iPhone vous demande de confirmer.</p>
+      <div class="actions"><button class="btn prim ip-suppr">🗑️ Supprimer maintenant (${liste.length})</button><button class="btn ip-vider">Vider la liste</button></div></div>`;
+    Z.querySelector(".ip-vider").onclick = async () => { await majPanier([], liste); Z.dataset.ouvert = ""; Z.innerHTML = ""; avis("Liste vidée (aucune photo supprimée)."); };
+    Z.querySelector(".ip-suppr").onclick = async ev => {
+      ev.target.disabled = true; ev.target.textContent = "En attente de votre confirmation…";
+      try {
+        const r = await natif("supprimer", {ids: liste.map(p => p.file._natif)});
+        if (!r.ok) { ev.target.disabled = false; ev.target.textContent = `🗑️ Supprimer maintenant (${liste.length})`; avis("Suppression annulée : rien n'a été supprimé."); return; }
+        await majPanier([], liste);
+        await bibTx("readwrite", st => { for (const p of liste) st.delete(cleBib(p.file)); });
+        confettis();
+        avis(`✅ ${r.n} ${r.n > 1 ? "éléments supprimés" : "élément supprimé"} de l'iPhone (récupérables 30 jours dans « Supprimés récemment »).`);
+        ouvrir(null);
+      } catch (err) { ev.target.disabled = false; avis("⚠️ " + err.message); }
+    };
+  };
+
+  // Créer l'album dans l'app Photos
+  document.addEventListener("click", async e => {
+    const b = e.target.closest(".alb-photos"); if (!b) return;
+    const art = b.closest(".album"), a = ETAT && ETAT.vue && ETAT.vue.albums.find(x => x.id === art.id); if (!a) return;
+    const el = [...(a.selection && a.selection.length ? a.selection : a.photos), ...(a.videos || [])];
+    const ids = [...new Set(el.map(p => p.file && p.file._natif).filter(Boolean))];
+    if (!ids.length) return;
+    b.disabled = true;
+    try { const r = await natif("album", {titre: a.titre || "Clic & Clap", ids}); avis(`📲 Album « ${a.titre} » créé dans l'app Photos (${r.n} éléments).`); b.textContent = "✅ Dans Photos"; }
+    catch (err) { b.disabled = false; avis("⚠️ " + err.message); }
+  });
+
+  // Partage : feuille de partage de l'iPhone
+  if (!navigator.share) {
+    navigator.share = async d => {
+      if (d && d.files && d.files.length) {
+        const fichiers = [];
+        for (const f of d.files) { const u = new Uint8Array(await f.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); fichiers.push({nom: f.name, b64: btoa(s)}); }
+        return natif("partagerFichiers", {fichiers});
+      }
+      return natif("partager", {texte: [d.title, d.text].filter(Boolean).join("\n"), url: d.url || ""});
+    };
+    navigator.canShare = () => true;
+  }
+})();
 </script>
 </body>
 </html>

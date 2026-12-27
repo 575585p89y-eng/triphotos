@@ -48,6 +48,10 @@ final class PontPhotos {
             let ids = a["ids"] as? [String] ?? []
             let titre = (a["titre"] as? String) ?? "Clic & Clap"
             return try await creerAlbum(titre: titre, ids: ids)
+        case "partagerFichiers":
+            let L = a["fichiers"] as? [[String: Any]] ?? []
+            try partagerFichiers(L)
+            return true
         case "partager":
             partager(texte: a["texte"] as? String, url: a["url"] as? String)
             return true
@@ -216,6 +220,24 @@ final class PontPhotos {
             req.addAssets(r)
         }
         return ["ok": true, "n": r.count]
+    }
+
+    private func partagerFichiers(_ L: [[String: Any]]) throws {
+        let dossier = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)
+        var urls: [URL] = []
+        for (i, f) in L.enumerated() {
+            guard let b = f["b64"] as? String, let d = Data(base64Encoded: b) else { continue }
+            let nom = ((f["nom"] as? String) ?? "photo-\(i).jpg").replacingOccurrences(of: "/", with: "-")
+            let u = dossier.appendingPathComponent(nom)
+            try d.write(to: u)
+            urls.append(u)
+        }
+        guard !urls.isEmpty, let p = presentateur else { return }
+        let a = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+        a.popoverPresentationController?.sourceView = p.view
+        a.popoverPresentationController?.sourceRect = CGRect(x: p.view.bounds.midX, y: p.view.bounds.midY, width: 1, height: 1)
+        p.present(a, animated: true)
     }
 
     private func partager(texte: String?, url: String?) {
