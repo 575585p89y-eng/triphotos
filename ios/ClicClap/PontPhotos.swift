@@ -27,7 +27,7 @@ final class PontPhotos {
             if let u = URL(string: UIApplication.openSettingsURLString) { await UIApplication.shared.open(u) }
             return true
         case "choisirPlus":
-            if let p = presentateur { PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: p) }
+            if let p = presentateur { _ = await PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: p) }
             return true
         case "lister":
             return await Task.detached(priority: .userInitiated) { Self.lister() }.value
