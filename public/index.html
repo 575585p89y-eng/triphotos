@@ -481,6 +481,9 @@ h2 .obj{width:1.35em;height:1.35em}
 #tp-bouton .obj-boite{width:1.6em;height:1.6em;margin:-.4em .1em -.4em .2em}
 .alerte-leger{background:#fef3c7;border:1px solid #f59e0b;border-radius:12px;padding:10px 14px;color:#78350f}
 .bib-qualite{flex-basis:100%;font-size:13.5px!important}
+.comm{flex-wrap:wrap}.comm input{min-width:200px}
+@media (max-width:700px){#visionneuse img,#visionneuse video{max-height:58vh}.vis-bas{max-height:40vh;overflow-y:auto}.comm input{flex-basis:100%}.comm .btn{flex:1 1 auto;padding:9px 10px}}
+body:has(#visionneuse:not(.cache)) .bib-flottant,body:has(#visionneuse:not(.cache)) #tp-bouton{display:none}
 </style>
 </head>
 <body>
@@ -500,6 +503,7 @@ h2 .obj{width:1.35em;height:1.35em}
     <p class="ou">ou glissez-déposez le dossier ici</p>
     <button class="btn masse-b cache">⚡ Beaucoup de photos ? Envoyez-les depuis l'app Photos</button>
     <input type="file" id="entree" webkitdirectory directory multiple class="cache">
+    <input type="file" id="entree-orig" multiple accept="image/*,video/*" class="cache">
   </div>
   <p class="rassure">🔒 Vos photos restent sur votre ordinateur : rien n'est envoyé sur Internet.</p>
   <details class="reglages icloud">
@@ -551,7 +555,7 @@ h2 .obj{width:1.35em;height:1.35em}
 <section id="resultats" class="cache"></section>
 
 </main>
-<div id="visionneuse" class="cache"><img alt=""><video controls playsinline class="cache"></video><div class="vis-bas"><p></p><div class="comm"><input placeholder="💬 Ajouter un commentaire sous cette photo…"><button class="btn prim">Enregistrer</button><button class="btn fav-vue" title="Ajouter à vos coups de cœur">🤍 Coup de cœur</button><button class="btn panier-vue" title="Ajouter cette photo à la liste des photos à supprimer de l'iPhone">📱 À supprimer de l'iPhone</button><button class="btn sig-vue" title="Signaler une photo floue ou inutile">🚩 Signaler floue / inutile</button><button class="btn prim tp-seul partage-vue" title="Envoyer à un membre de votre famille ou à un proche">📤 Partager</button></div></div></div>
+<div id="visionneuse" class="cache"><img alt=""><video controls playsinline class="cache"></video><div class="vis-bas"><p></p><div class="comm"><input placeholder="💬 Ajouter un commentaire sous cette photo…"><button class="btn prim">Enregistrer</button><button class="btn fav-vue" title="Ajouter à vos coups de cœur">🤍 Coup de cœur</button><button class="btn panier-vue" title="Ajouter cette photo à la liste des photos à supprimer de l'iPhone">📱 À supprimer de l'iPhone</button><button class="btn sig-vue" title="Signaler une photo floue ou inutile">🚩 Signaler floue / inutile</button><button class="btn orig-vue cache" title="TriPhotos n'en garde qu'une version allégée : re-choisissez-la dans votre photothèque pour garder l'original">⬆️ Qualité d'origine</button><button class="btn prim tp-seul partage-vue" title="Envoyer à un membre de votre famille ou à un proche">📤 Partager</button></div></div></div>
 
 <style>/* required styles */
 
@@ -2391,6 +2395,7 @@ function voir(p, focus) {
   v.querySelector(".sig-vue").classList.toggle("cache", !!p.video);
   v.querySelector(".fav-vue").classList.toggle("cache", !!p.video); majBoutonFav();
   majBoutonPanier();
+  v.querySelector(".orig-vue").classList.toggle("cache", !(p.file && p.file._leger) || !!p.recu);
   v.classList.toggle("recu", !!p.recu);
   ci.placeholder = p.video ? "💬 Ajouter un commentaire sous cette vidéo…" : "💬 Ajouter un commentaire sous cette photo…";
   v.classList.remove("cache");
@@ -4297,7 +4302,7 @@ function afficher(tout, photos, res, albums, qualite) {
   h.push(tableauDeBord(tout, photos, res, albums));
   if (BIB_ACTIVE) h.push(`<div class="bib-barre"><button class="btn prim bib-ajout">${LIB_AJOUT()}</button>${surIOS ? `<button class="btn masse-b">⚡ Envoyer en masse depuis Photos</button>` : ""}`
     + (surIOS ? `<button class="bib-ajout bib-flottant" aria-label="Importer depuis ma photothèque">📷 Importer</button>` : "") + `<span class="sub">Ajoutez vos nouvelles photos : elles rejoignent vos albums. Celles déjà là sont gardées sur l'appareil.</span>`
-    + (BIB_MODE === "leger" ? `<span class="sub bib-qualite">Gardées en <b>version allégée</b> · vos originaux restent dans l'app Photos. <button class="btn lien bib-origine">Passer en qualité d'origine</button></span>` : "") + `</div>`);
+    + (BIB_MODE === "leger" ? `<span class="sub bib-qualite">Gardées en <b>version allégée</b> · vos originaux restent dans l'app Photos. <button class="btn lien bib-origine">Remettre des photos en qualité d'origine</button></span>` : "") + `</div>`);
   if (nbFichier) h.push(`<p class="note">⚠ ${nbFichier} photos n'ont pas de date de prise de vue : la date du fichier a été utilisée, leur classement peut être approximatif.</p>`);
   if (!gps) h.push(`<p class="note">Aucune photo n'est géolocalisée : les voyages sont devinés à partir des périodes très photographiées (« Période chargée »).</p>`);
   h.push(`<div id="depot"></div>`);
@@ -5248,7 +5253,7 @@ function rendreAlbums(albums) {
     art.className = "album"; art.id = a.id;
     art.innerHTML = `<div class="tete"><div><span class="badge"${COUL_TYPE[a.type] ? ` style="background:${COUL[COUL_TYPE[a.type]]};color:#fff"` : ""}>${esc(a.type)}</span>${badgeSaison(a)}<br><h3>${esc(a.titre)}</h3><p>${esc(a.description)}</p>
       <p class="meta">${a.favoris ? `${a.selection.length} photos marquées ❤️ (cliquez sur 🤍 sous une photo ou dans l'agrandissement)` : a.perso ? `${a.selection.length} photos choisies par vous · créé à partir de « ${esc(a.perso.source || "")} »` : `${a.selection.length} photos sélectionnées sur ${a.photos.length}`} · cliquez sur une photo pour l'agrandir</p></div>
-      <div class="actions"><button class="btn deplacer-alb" title="Une photo n'est pas dans le bon album ? Déplacez-la">🔀 Déplacer des photos</button>${a.groupe && a.groupe.type === "voyage" ? `<button class="btn prim fiche-v">🧭 Fiche voyage</button>` : ""}${a.groupe && a.photos.filter(p => p.lat == null || p.gpsManuel).length >= a.photos.length / 2 ? `<button class="btn lieu-m">📍 ${a.photos.some(p => p.gpsManuel) ? "Changer le lieu" : "Indiquer le lieu"}</button>` : ""}<button class="btn livre">📖 Livre photo</button><button class="btn diapo-b">▶ Diaporama</button><button class="btn site-b" title="Un fichier unique à envoyer : il s'ouvre sur n'importe quel téléphone ou ordinateur">🌐 Mini-site à partager</button><button class="btn prim tp-seul partage-alb" title="Envoyer cet album à un membre de votre famille ou à un proche, en un clic">📤 Partager</button><button class="btn iphone-alb" title="Choisir des photos de cet album (ou tout l'album) à supprimer de votre iPhone">📱 Supprimer de l'iPhone…</button>`
+      <div class="actions"><button class="btn deplacer-alb" title="Une photo n'est pas dans le bon album ? Déplacez-la">🔀 Déplacer des photos</button>${a.groupe && a.groupe.type === "voyage" ? `<button class="btn prim fiche-v">🧭 Fiche voyage</button>` : ""}${a.groupe && a.photos.filter(p => p.lat == null || p.gpsManuel).length >= a.photos.length / 2 ? `<button class="btn lieu-m">📍 ${a.photos.some(p => p.gpsManuel) ? "Changer le lieu" : "Indiquer le lieu"}</button>` : ""}${BIB_ACTIVE && a.photos.some(p => p.file && p.file._leger) ? `<button class="btn orig-alb" title="Remplacer les copies allégées de cet album par les originaux">⬆️ Album en qualité d'origine</button>` : ""}<button class="btn livre">📖 Livre photo</button><button class="btn diapo-b">▶ Diaporama</button><button class="btn site-b" title="Un fichier unique à envoyer : il s'ouvre sur n'importe quel téléphone ou ordinateur">🌐 Mini-site à partager</button><button class="btn prim tp-seul partage-alb" title="Envoyer cet album à un membre de votre famille ou à un proche, en un clic">📤 Partager</button><button class="btn iphone-alb" title="Choisir des photos de cet album (ou tout l'album) à supprimer de votre iPhone">📱 Supprimer de l'iPhone…</button>`
       + (a.groupe && (a.groupe.type === "voyage" || a.groupe.type === "evenement") ? `<button class="btn couper-b">✂️ Couper / fusionner</button>` : "")
       + (a.favoris ? "" : `<button class="btn prim creer-alb">${a.perso ? "✏️ Modifier mon album" : "⭐ Créer mon album"}</button>`)
       + (a.perso && !a.favoris ? `<button class="btn suppr-alb">🗑️ Supprimer</button>` : "") + `<button class="btn zip-sel">⬇ Les ${a.selection.length} ${a.perso ? "photos" : "meilleures"} (ZIP)</button>`
@@ -5623,11 +5628,10 @@ if (BIB_ACTIVE) bibCharger().then(L => {
 });
 document.addEventListener("click", e => {
   if (e.target.closest(".bib-ajout")) $("#entree").click();
+  if (e.target.closest(".orig-alb")) { const art = e.target.closest(".album"), a = ETAT && ETAT.vue && ETAT.vue.albums.find(x => x.id === art.id); if (a) origChoisir(a.photos.filter(p => p.file && p.file._leger)); }
   if (e.target.closest(".bib-origine")) (async () => {
-    if (!(await tpDemander("Passer en qualité d'origine ?\n\nLes prochaines photos seront gardées telles quelles. Pour remplacer les copies allégées déjà gardées, choisissez à nouveau ces photos dans votre photothèque (vous pouvez toutes les sélectionner) : chaque original remplacera sa copie, sans créer de doublon.\n\nCela prend plus de place sur le téléphone.", "Choisir mes photos", "Annuler"))) return;
-    await ecrireReglageBrut("bibMode", "origine"); BIB_MODE = "origine";
-    document.querySelectorAll(".bib-qualite").forEach(x => x.remove());
-    $("#entree").click();
+    if (!(await tpDemander("Remettre des photos en qualité d'origine\n\nChoisissez dans votre photothèque les photos à remettre en qualité d'origine : une seule, un album, ou tout sélectionner. Chaque original remplace sa copie allégée, sans créer de doublon ; les autres restent allégées.\n\nLes nouvelles photos continueront d'être gardées en version allégée.", "Choisir les photos", "Annuler"))) return;
+    origChoisir(null);
   })();
   if (e.target.closest(".bib-effacer")) bibEffacer();
   if (e.target.closest(".masse-b")) guideMasse();
@@ -6374,6 +6378,54 @@ function datesTampon(d1, d2) {
   const f = d => d.toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"}).replace(".", "");
   return (d1.toDateString() === d2.toDateString() ? f(d2) : `${d1.getDate()} → ${f(d2)}`).toUpperCase();
 }
+
+// ===== Remettre une photo (ou plusieurs) en qualité d'origine =====
+let ORIG_CIBLE = null;
+function origChoisir(cible) {
+  ORIG_CIBLE = cible && cible.length ? cible : null;
+  if (ORIG_CIBLE) {
+    const d = ORIG_CIBLE.map(p => p.date).sort((a, b) => a - b), f = x => x.toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"});
+    avis(ORIG_CIBLE.length === 1 ? `Choisissez la photo du ${f(d[0])} à ${d[0].toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"})} dans votre photothèque.`
+      : `Choisissez ces ${ORIG_CIBLE.length} photos (du ${f(d[0])} au ${f(d[d.length - 1])}) dans votre photothèque : vous pouvez en sélectionner plus, seules celles en version allégée seront remplacées.`);
+  }
+  const e = document.getElementById("entree-orig"); e.value = ""; e.click();
+}
+async function bibOriginaux(fichiers) {
+  const cible = ORIG_CIBLE; ORIG_CIBLE = null;
+  const tous = ETAT ? [...ETAT.tout, ...(ETAT.videos || [])] : [], parCle = new Map();
+  for (const p of tous) if (p.file) parCle.set(cleBib(p.file), p);
+  let ok = 0, deja = 0, inconnu = 0, k = 0, erreur = null;
+  const suivi = tpSuivi(`⬆️ Remise en qualité d'origine`, fichiers.length);
+  for (const f of fichiers) {
+    const c = cleBib(f);
+    if (!BIB_CLES.has(c)) inconnu++;
+    else if (!BIB_LEGERS.has(c)) deja++;
+    else {
+      try {
+        const r = await bibCopie(f, false); await bibTx("readwrite", st => st.put(r, r.k)); BIB_LEGERS.delete(r.k); ok++;
+        try { Object.assign(f, {_cle: r.cle, _taille: r.taille, _instant: r.instant || null, _leger: false, _chemin: r.nom}); } catch (e) {}
+        const p = parCle.get(c); if (p) p.file = f;
+        const j = BIB_FICHIERS.findIndex(x => cleBib(x) === c); if (j >= 0) BIB_FICHIERS[j] = f;
+      } catch (e) { erreur = e; break; }
+    }
+    suivi.avance(++k); suivi.octets(k, fichiers.length);
+  }
+  if (erreur) { suivi.fin(/quota/i.test(erreur.name + erreur.message) ? "⚠️ Plus assez de place sur le téléphone pour garder les originaux. Libérez de l'espace, puis réessayez." : "⚠️ " + erreur.message, true); return; }
+  const encore = cible ? cible.filter(p => p.file && p.file._leger).length : 0;
+  const t = [];
+  t.push(ok ? `✅ ${ok} ${ok > 1 ? "photos remises" : "photo remise"} en qualité d'origine.` : "Aucune photo remplacée.");
+  if (deja) t.push(`${deja} ${deja > 1 ? "étaient" : "était"} déjà en qualité d'origine.`);
+  if (inconnu) t.push(`${inconnu} ${inconnu > 1 ? "ne sont pas" : "n'est pas"} dans TriPhotos (pour l'ajouter, utilisez « ${LIB_AJOUT()} »).`);
+  if (encore) t.push(`${encore === 1 && cible.length === 1 ? "Ce n'était pas la bonne photo" : `${encore} ${encore > 1 ? "photos demandées n'ont pas été retrouvées" : "photo demandée n'a pas été retrouvée"}`} : vérifiez la date et réessayez.`);
+  suivi.fin(t.join(" "), !ok);
+  if (ok) {
+    if (photoVue && !$("#visionneuse").classList.contains("cache")) voir(photoVue);
+    if (!BIB_LEGERS.size) document.querySelectorAll(".bib-qualite").forEach(x => x.remove());
+    document.querySelectorAll(".orig-alb").forEach(b => { const a = ETAT.vue.albums.find(x => x.id === b.closest(".album").id); if (a && !a.photos.some(p => p.file && p.file._leger)) b.remove(); });
+  }
+}
+document.querySelector("#visionneuse .orig-vue").addEventListener("click", e => { e.stopPropagation(); if (photoVue) origChoisir([photoVue]); });
+document.getElementById("entree-orig").addEventListener("change", e => { const l = [...e.target.files]; if (l.length) bibOriginaux(l); });
 </script>
 </body>
 </html>
