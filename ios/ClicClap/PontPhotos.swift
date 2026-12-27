@@ -47,7 +47,7 @@ final class PontPhotos {
             return try await supprimer(ids: ids)
         case "album":
             let ids = a["ids"] as? [String] ?? []
-            let titre = (a["titre"] as? String) ?? "Clic & Clap"
+            let titre = (a["titre"] as? String) ?? "Clic&Clap"
             return try await creerAlbum(titre: titre, ids: ids)
         case "partagerFichiers":
             let L = a["fichiers"] as? [[String: Any]] ?? []

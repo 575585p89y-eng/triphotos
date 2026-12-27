@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>fr</string>
-	<key>CFBundleDisplayName</key><string>Clic &amp; Clap</string>
+	<key>CFBundleDisplayName</key><string>Clic&amp;Clap</string>
 	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
@@ -13,9 +13,9 @@
 	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
-	<key>NSPhotoLibraryUsageDescription</key><string>Clic &amp; Clap range vos photos et vidéos en albums (voyages, périodes, années). Elles restent sur votre iPhone : rien n'est envoyé, sauf les photos que vous choisissez de partager.</string>
-	<key>NSPhotoLibraryAddUsageDescription</key><string>Clic &amp; Clap peut créer dans l'app Photos les albums qu'il vous propose.</string>
-	<key>NSFaceIDUsageDescription</key><string>Face ID sert à ouvrir votre compte Clic &amp; Clap, sans mot de passe.</string>
+	<key>NSPhotoLibraryUsageDescription</key><string>Clic&amp;Clap range vos photos et vidéos en albums (voyages, périodes, années). Elles restent sur votre iPhone : rien n'est envoyé, sauf les photos que vous choisissez de partager.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key><string>Clic&amp;Clap peut créer dans l'app Photos les albums qu'il vous propose.</string>
+	<key>NSFaceIDUsageDescription</key><string>Face ID sert à ouvrir votre compte Clic&amp;Clap, sans mot de passe.</string>
 	<key>UILaunchScreen</key><dict><key>UIColorName</key><string></string></dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

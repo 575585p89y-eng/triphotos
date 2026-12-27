@@ -1,4 +1,4 @@
-// Clic & Clap : l'appli s'ouvre même sans connexion (les partages, eux, demandent Internet)
+// Clic&Clap : l'appli s'ouvre même sans connexion (les partages, eux, demandent Internet)
 const CACHE = "triphotos-v3";
 const FICHIERS = ["/", "/manifest.webmanifest", "/icone-180.png", "/icone-192.png", "/icone-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS)).then(() => self.skipWaiting())); });

@@ -1,7 +1,7 @@
 import UIKit
 import WebKit
 
-/// Affiche l'appli Clic & Clap (la même que sur le web) et lui donne accès, via « natif », à la photothèque de l'iPhone.
+/// Affiche l'appli Clic&Clap (la même que sur le web) et lui donne accès, via « natif », à la photothèque de l'iPhone.
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
                                WKScriptMessageHandlerWithReply, WKDownloadDelegate {
 
@@ -103,7 +103,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                   suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
         let dossier = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)
-        let nom = suggestedFilename.isEmpty ? "Clic & Clap" : suggestedFilename
+        let nom = suggestedFilename.isEmpty ? "Clic&Clap" : suggestedFilename
         let u = dossier.appendingPathComponent(nom)
         telechargements[download] = u
         completionHandler(u)
