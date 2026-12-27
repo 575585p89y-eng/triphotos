@@ -1,7 +1,7 @@
 {
-  "name": "TriPhotos",
-  "short_name": "TriPhotos",
-  "description": "Trie vos photos par voyage, période et année, propose des albums et les partage avec votre famille.",
+  "name": "Clic & Clap",
+  "short_name": "Clic & Clap",
+  "description": "Range vos photos et vidéos par voyage, période et année, propose des albums et les partage avec votre famille.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",
@@ -9,8 +9,21 @@
   "background_color": "#f8fafc",
   "theme_color": "#2563eb",
   "icons": [
-    {"src": "icone-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icone-512.png", "sizes": "512x512", "type": "image/png"},
-    {"src": "icone-masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icone-masque-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
