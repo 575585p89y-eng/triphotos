@@ -9,6 +9,7 @@ const JOUR = 86400000;
 const DUREE_SESSION = 180 * JOUR;
 const DUREE_PARTAGE = 30 * JOUR;
 const MAX_MORCEAU = 9 * 1024 * 1024;            // un morceau chiffré de fichier (le client découpe à 8 Mo)
+const MAX_LIENS = 5, MAX_LIEN_FICHIERS = 1500, MAX_LIEN_TAILLE = 300 * 1024 * 1024;
 const MAX_FICHIERS = 500, MAX_DEST = 30, MAX_META = 3 * 1024 * 1024;
 
 const TYPES = {html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", webmanifest: "application/manifest+json",
@@ -271,6 +272,20 @@ async function api(req, env, url, ctx) {
     return json({type: inv.type, de: de ? de.nom : "", cible: cible ? cible.nom : "", famille: fam ? fam.nom : ""});
   }
 
+  /* --- liens « grands-parents » : lecture publique, sans compte. Le contenu est chiffré, la clé reste dans l'adresse (#…) et n'arrive jamais au serveur */
+  r = /^\/liens\/([A-Za-z0-9_\-]{10,40})$/.exec(P);
+  if (r && M === "GET") {
+    const L = await env.PARTAGES.get(`lien:${r[1]}`, "json");
+    if (!L) throw new Refus("Ce lien n'existe plus.", 404);
+    return json({meta: (await env.PARTAGES.get(`lm:${r[1]}`)) || "", fichiers: L.fichiers, maj: L.maj});
+  }
+  r = /^\/liens\/([A-Za-z0-9_\-]{10,40})\/f\/(\d+)\/(\d+)$/.exec(P);
+  if (r && M === "GET") {
+    const v = await env.PARTAGES.get(`l:${r[1]}:${+r[2]}:${+r[3]}`, "arrayBuffer");
+    if (!v) throw new Refus("Photo introuvable.", 404);
+    return new Response(v, {headers: {"Content-Type": "application/octet-stream", "Cache-Control": "public, max-age=604800, immutable"}});
+  }
+
   // tout le reste demande d'être connecté
   const c = exiger(await moi(req, env));
 
@@ -489,6 +504,53 @@ async function api(req, env, url, ctx) {
     }
     if (st.length) await env.DB.batch(st);
     return json({ok: true, n: st.length});
+  }
+
+  /* --- liens « grands-parents » (gestion par leur créateur) */
+  if (P === "/liens" && M === "POST") {
+    const mes = await env.PARTAGES.list({prefix: `lu:${c.id}:`});
+    if (mes.keys.length >= MAX_LIENS) throw new Refus(`Vous avez déjà ${MAX_LIENS} liens. Supprimez-en un d'abord.`);
+    const id = alea(15), t = maintenant();
+    await env.PARTAGES.put(`lien:${id}`, JSON.stringify({de: c.id, cree: t, maj: t, taille: 0, fichiers: []}));
+    await env.PARTAGES.put(`lu:${c.id}:${id}`, "1");
+    return json({ok: true, id});
+  }
+  if (P === "/mes-liens" && M === "GET") {
+    const mes = await env.PARTAGES.list({prefix: `lu:${c.id}:`});
+    const L = await Promise.all(mes.keys.map(async k => { const id = k.name.split(":")[2], x = await env.PARTAGES.get(`lien:${id}`, "json"); return x && {id, nb: x.fichiers.length, taille: x.taille, cree: x.cree, maj: x.maj}; }));
+    return json({liens: L.filter(Boolean)});
+  }
+  r = /^\/liens\/([A-Za-z0-9_\-]{10,40})(\/.*)?$/.exec(P);
+  if (r) {
+    const id = r[1], suite = r[2] || "", L = await env.PARTAGES.get(`lien:${id}`, "json");
+    if (!L || L.de !== c.id) throw new Refus("Lien introuvable.", 404);
+    if (suite === "/fichiers" && M === "POST") {
+      const b = await corps(req, 256 * 1024), F = (b.fichiers || []).slice(0, 300).map(f => ({taille: Math.max(0, +f.taille || 0), morceaux: Math.max(1, Math.min(4, +f.morceaux || 1))}));
+      const taille = L.taille + F.reduce((s, f) => s + f.taille, 0);
+      if (!F.length || L.fichiers.length + F.length > MAX_LIEN_FICHIERS || taille > MAX_LIEN_TAILLE) throw new Refus("Ce lien est plein (300 Mo). Créez-en un autre ou supprimez des photos.");
+      const debut = L.fichiers.length; L.fichiers.push(...F); L.taille = taille;
+      await env.PARTAGES.put(`lien:${id}`, JSON.stringify(L));
+      return json({ok: true, debut});
+    }
+    let m = /^\/f\/(\d+)\/(\d+)$/.exec(suite);
+    if (m && M === "PUT") {
+      const f = L.fichiers[+m[1]]; if (!f || +m[2] >= f.morceaux) throw new Refus("Morceau invalide.");
+      const data = await req.arrayBuffer();
+      if (data.byteLength > MAX_MORCEAU || data.byteLength < 28) throw new Refus("Morceau invalide.", 413);
+      await env.PARTAGES.put(`l:${id}:${+m[1]}:${+m[2]}`, data);
+      return json({ok: true});
+    }
+    if (suite === "/meta" && M === "POST") {
+      const b = await corps(req, MAX_META + 1024);
+      if (typeof b.meta !== "string" || b.meta.length > MAX_META) throw new Refus("Trop volumineux.");
+      await env.PARTAGES.put(`lm:${id}`, b.meta); L.maj = maintenant(); await env.PARTAGES.put(`lien:${id}`, JSON.stringify(L));
+      return json({ok: true});
+    }
+    if (suite === "" && M === "DELETE") {
+      for (let i = 0; i < L.fichiers.length; i++) for (let k = 0; k < L.fichiers[i].morceaux; k++) await env.PARTAGES.delete(`l:${id}:${i}:${k}`);
+      await env.PARTAGES.delete(`lm:${id}`); await env.PARTAGES.delete(`lien:${id}`); await env.PARTAGES.delete(`lu:${c.id}:${id}`);
+      return json({ok: true});
+    }
   }
 
   throw new Refus("Adresse inconnue.", 404);

@@ -512,6 +512,27 @@ html.natif .masse-b, html.natif .installer-rac, html.natif .iphone-guide { displ
 
 .impr-une{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#fef3c7;border-radius:14px;padding:10px 14px;margin-bottom:10px}.impr-une small{flex:1 1 220px;color:#475569}
 #film .impr{text-align:left}#film .impr h3{text-align:center}.impr-etapes{padding-left:22px;line-height:1.6}.impr-etapes li{margin:6px 0}#film .avert{background:#fff7ed;border-radius:10px;padding:8px 10px;font-size:14px}
+
+html.gp-mode body>*:not(#gp):not(.gp-plein):not(.gp-cadre-plein):not(#tp-envois){display:none!important}
+#gp{max-width:1100px;margin:0 auto;padding:18px;font-size:20px}.gp-attente{text-align:center;font-size:24px;margin-top:30vh}
+.gp-tete{text-align:center}.gp-tete h1{font-size:34px;margin:10px 0 4px}.gp-tete p{color:#475569;margin:0 0 14px}
+.gp-gros{font-size:24px;padding:16px 26px;border-radius:18px;border:0;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
+.gp-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:20px 0}
+.gp-vig{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:14px;overflow:hidden;background:#e2e8f0;cursor:pointer}.gp-vig img{width:100%;height:100%;object-fit:cover;display:block}
+.gp-neuf{position:absolute;top:6px;left:6px;background:#ef4444;color:#fff;font-size:14px;font-weight:700;padding:2px 8px;border-radius:99px}.gp-pied{text-align:center;color:#64748b;font-size:15px}
+.gp-plein,.gp-cadre-plein{position:fixed;inset:0;background:#000;z-index:80;display:flex;align-items:center;justify-content:center}
+.gp-plein img{max-width:100%;max-height:82vh;object-fit:contain}.gp-leg{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-size:24px;text-shadow:0 2px 8px #000;padding:0 70px}
+.gp-nav{position:absolute;top:50%;transform:translateY(-50%);font-size:40px;background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:50%;width:72px;height:72px;cursor:pointer}.gp-nav.g{left:10px}.gp-nav.d{right:10px}
+.gp-fermer{position:absolute;top:14px;right:14px;font-size:22px;background:rgba(255,255,255,.9);border:0;border-radius:99px;padding:10px 18px;cursor:pointer;z-index:2}
+.gp-cadre-plein img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1.6s;transform:scale(1.02)}.gp-cadre-plein img.on{opacity:1;animation:gpZoom 9s linear forwards}
+@keyframes gpZoom{from{transform:scale(1.02)}to{transform:scale(1.08)}}
+.gp-heure{position:absolute;top:14px;left:16px;background:rgba(0,0,0,.35);border-radius:16px;padding:8px 14px;color:#fff;font-size:40px;font-weight:700;text-shadow:0 2px 10px #000;line-height:1.1}.gp-heure small{display:block;font-size:18px;font-weight:500}
+.gp-cadre-plein .gp-fermer{opacity:.35}#film .gp-env{text-align:left}#film .gp-env h3{text-align:center}.gp-nom{display:block;margin:8px 0}.gp-nom input,.gp-adr{width:100%;font-size:15px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;box-sizing:border-box}
+
+.fam-qui{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0}.fam-aussi{display:block;margin:8px 0}.fam-alb{border:2px solid #fbbf24;background:#fffbeb}.fam-dem{border:2px solid #60a5fa;background:#eff6ff}
+#film .fam-vue{max-width:900px}.fam-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:10px 0}
+.fam-v{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:#e2e8f0;cursor:pointer}.fam-v img{width:100%;height:100%;object-fit:cover}
+.fam-v span{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:1px 6px;border-radius:99px}
 </style>
 </head>
 <body>
@@ -1300,7 +1321,7 @@ const ecrireReglageBrut = (k, v) => base("reglages", "readwrite", st => st.put(v
 // Tout ce que vous faites dans l'appli (noms, commentaires, albums créés, refus, signalements, coups de cœur…) est aussi
 // recopié dans un fichier de votre dossier de photos : rien n'est perdu si le navigateur est vidé ou si vous changez d'ordinateur.
 const FICHIER_SAUVEGARDE = "Clic&Clap - sauvegarde de mon travail.json";
-const CLES_SAUVEGARDE = ["noms", "commentaires", "personnes", "livres", "deplacements", "mesAlbums", "noires", "retouchesRefusees", "favoris", "lieuxManuels", "iphone", "doublons"];
+const CLES_SAUVEGARDE = ["noms", "commentaires", "personnes", "livres", "deplacements", "mesAlbums", "noires", "retouchesRefusees", "favoris", "lieuxManuels", "iphone", "doublons", "liensGP"];
 let minuteurSauvegarde = null, DERNIERE_SAUVEGARDE = null;
 const ecrireReglage = async (k, v) => {
   const r = await ecrireReglageBrut(k, v);
@@ -5300,7 +5321,7 @@ function rendreAlbums(albums) {
     art.className = "album"; art.id = a.id;
     art.innerHTML = `<div class="tete"><div><span class="badge"${COUL_TYPE[a.type] ? ` style="background:${COUL[COUL_TYPE[a.type]]};color:#fff"` : ""}>${esc(a.type)}</span>${badgeSaison(a)}<br><h3>${esc(a.titre)}</h3><p>${esc(a.description)}</p>
       <p class="meta">${a.favoris ? `${a.selection.length} photos marquées ❤️ (cliquez sur 🤍 sous une photo ou dans l'agrandissement)` : a.perso ? `${a.selection.length} photos choisies par vous · créé à partir de « ${esc(a.perso.source || "")} »` : `${a.selection.length} photos sélectionnées sur ${a.photos.length}`} · cliquez sur une photo pour l'agrandir</p></div>
-      <div class="actions"><button class="btn deplacer-alb" title="Une photo n'est pas dans le bon album ? Déplacez-la">🔀 Déplacer des photos</button>${a.groupe && a.groupe.type === "voyage" ? `<button class="btn prim fiche-v">🧭 Fiche voyage</button>` : ""}${a.groupe && a.photos.filter(p => p.lat == null || p.gpsManuel).length >= a.photos.length / 2 ? `<button class="btn lieu-m">📍 ${a.photos.some(p => p.gpsManuel) ? "Changer le lieu" : "Indiquer le lieu"}</button>` : ""}${BIB_ACTIVE && a.photos.some(p => p.file && p.file._leger) ? `<button class="btn orig-alb" title="Remplacer les copies allégées de cet album par les originaux">⬆️ Album en qualité d'origine</button>` : ""}${NATIF ? `<button class="btn alb-photos" title="Créer cet album dans l'app Photos de l'iPhone">📲 Créer dans Photos</button>` : ""}${a.photos.filter(p => !p.video).length >= 5 ? `<button class="btn prim film-b" title="Un petit film du ${a.groupe && a.groupe.type === "voyage" ? "voyage" : "moment"}, avec la carte du trajet et de la musique, à envoyer en un toucher">🎬 Film ${a.groupe && a.groupe.type === "voyage" ? "du voyage" : "souvenir"}</button>` : ""}<button class="btn livre">📖 Livre photo</button><button class="btn diapo-b">▶ Diaporama</button><button class="btn site-b" title="Un fichier unique à envoyer : il s'ouvre sur n'importe quel téléphone ou ordinateur">🌐 Mini-site à partager</button><button class="btn prim tp-seul partage-alb" title="Envoyer cet album à un membre de votre famille ou à un proche, en un clic">📤 Partager</button><button class="btn iphone-alb" title="Choisir des photos de cet album (ou tout l'album) à supprimer de votre iPhone">📱 Supprimer de l'iPhone…</button>`
+      <div class="actions"><button class="btn deplacer-alb" title="Une photo n'est pas dans le bon album ? Déplacez-la">🔀 Déplacer des photos</button>${a.groupe && a.groupe.type === "voyage" ? `<button class="btn prim fiche-v">🧭 Fiche voyage</button>` : ""}${a.groupe && a.photos.filter(p => p.lat == null || p.gpsManuel).length >= a.photos.length / 2 ? `<button class="btn lieu-m">📍 ${a.photos.some(p => p.gpsManuel) ? "Changer le lieu" : "Indiquer le lieu"}</button>` : ""}${BIB_ACTIVE && a.photos.some(p => p.file && p.file._leger) ? `<button class="btn orig-alb" title="Remplacer les copies allégées de cet album par les originaux">⬆️ Album en qualité d'origine</button>` : ""}${NATIF ? `<button class="btn alb-photos" title="Créer cet album dans l'app Photos de l'iPhone">📲 Créer dans Photos</button>` : ""}${a.photos.filter(p => !p.video).length >= 5 ? `<button class="btn prim film-b" title="Un petit film du ${a.groupe && a.groupe.type === "voyage" ? "voyage" : "moment"}, avec la carte du trajet et de la musique, à envoyer en un toucher">🎬 Film ${a.groupe && a.groupe.type === "voyage" ? "du voyage" : "souvenir"}</button>` : ""}${a.groupe && (a.groupe.type === "voyage" || a.groupe.type === "evenement") ? `<button class="btn fam-b" title="Demandez à la famille ses photos du même moment : l'album se complète tout seul">👨‍👩‍👧 Album de famille</button>` : ""}<button class="btn gp-b" title="Un lien à ouvrir sans compte sur leur tablette, avec un mode cadre photo">👵 Grands-parents</button><button class="btn livre">📖 Livre photo</button><button class="btn diapo-b">▶ Diaporama</button><button class="btn site-b" title="Un fichier unique à envoyer : il s'ouvre sur n'importe quel téléphone ou ordinateur">🌐 Mini-site à partager</button><button class="btn prim tp-seul partage-alb" title="Envoyer cet album à un membre de votre famille ou à un proche, en un clic">📤 Partager</button><button class="btn iphone-alb" title="Choisir des photos de cet album (ou tout l'album) à supprimer de votre iPhone">📱 Supprimer de l'iPhone…</button>`
       + (a.groupe && (a.groupe.type === "voyage" || a.groupe.type === "evenement") ? `<button class="btn couper-b">✂️ Couper / fusionner</button>` : "")
       + (a.favoris ? "" : `<button class="btn prim creer-alb">${a.perso ? "✏️ Modifier mon album" : "⭐ Créer mon album"}</button>`)
       + (a.perso && !a.favoris ? `<button class="btn suppr-alb">🗑️ Supprimer</button>` : "") + `<button class="btn zip-sel">⬇ Les ${a.selection.length} ${a.perso ? "photos" : "meilleures"} (ZIP)</button>`
@@ -5880,7 +5901,7 @@ async function miniPartage(p) {
   } catch (e) { return null; }
 }
 const typeFichier = f => f.type || (/\.hei[cf]$/i.test(f.name) ? "image/heic" : /\.mov$/i.test(f.name) ? "video/quicktime" : /\.mp4$/i.test(f.name) ? "video/mp4" : /\.png$/i.test(f.name) ? "image/png" : "image/jpeg");
-async function tpEnvoyer(elements, titre, destIds) {
+async function tpEnvoyer(elements, titre, destIds, extra = {}) {
   const D = TP.dest || (TP.dest = await apiTP("/destinataires"));
   const choisis = D.destinataires.filter(x => destIds.includes(x.id));
   const noms = choisis.map(x => x.nom).join(", ");
@@ -5898,7 +5919,7 @@ async function tpEnvoyer(elements, titre, destIds) {
       const p = elements[i];
       fichiers.push({nom: p.nom || p.file.name, type: typeFichier(p.file), date: +p.date || p.file.lastModified, video: !!p.video, com: (typeof commentaire === "function" && commentaire(p)) || "", mini: i < 200 ? await miniPartage(p) : null});
     }
-    const meta = tpB64u(await tpChiffrer(cle, new TextEncoder().encode(JSON.stringify({v: 1, titre, de: TP.moi.compte.nom, fichiers}))));
+    const meta = tpB64u(await tpChiffrer(cle, new TextEncoder().encode(JSON.stringify({v: 1, titre, de: TP.moi.compte.nom, fichiers, ...extra}))));
     const r = await apiTP("/partages", {body: {meta, destinataires: destIds, cles, fichiers: elements.map(p => ({taille: p.file.size, morceaux: Math.max(1, Math.ceil(p.file.size / TAILLE_MORCEAU))}))}});
     let fait = 0, octets = 0;
     const travaux = elements.map((p, i) => async () => {
@@ -7080,6 +7101,223 @@ async function imprimerLivre(a, C, L, b) {
   } catch (e) { avis("⚠️ Le livre n'a pas pu être préparé : " + (e.message || e)); }
   finally { for (const [p, f] of echanges) p.file = f; b.textContent = t; b.disabled = false; }
 }
+/* ================================================================ 👵 Mode grands-parents : un lien sans compte (chiffré) + cadre photo */
+const GP_LIEN = /#lien=([A-Za-z0-9_\-]{10,40})\.([A-Za-z0-9_\-]{30,60})/.exec(location.hash);
+async function gpCle(b64) { return crypto.subtle.importKey("raw", tpDeB64u(b64), "AES-GCM", false, ["encrypt", "decrypt"]); }
+async function gpLirePhoto(id, cle, i, f) {
+  const morceaux = [];
+  for (let m = 0; m < f.morceaux; m++) { const r = await fetch(`/api/liens/${id}/f/${i}/${m}`); if (!r.ok) throw new Error("photo"); morceaux.push(await tpDechiffrer(cle, await r.arrayBuffer())); }
+  return URL.createObjectURL(new Blob(morceaux, {type: "image/jpeg"}));
+}
+if (GP_LIEN) (async () => {
+  const [, id, k] = GP_LIEN;
+  document.documentElement.classList.add("gp-mode");
+  const Z = document.body.appendChild(Object.assign(document.createElement("div"), {id: "gp"}));
+  Z.innerHTML = `<p class="gp-attente">📸 Ouverture des photos…</p>`;
+  let cle, meta, fichiers, urls = new Map();
+  const charger = async () => {
+    const r = await fetch(`/api/liens/${id}`); if (!r.ok) throw new Error(r.status === 404 ? "Ce lien n'existe plus. Demandez un nouveau lien à votre famille." : "Pas de connexion Internet pour l'instant.");
+    const d = await r.json(); cle = cle || await gpCle(k);
+    meta = d.meta ? JSON.parse(new TextDecoder().decode(await tpDechiffrer(cle, tpDeB64u(d.meta)))) : {titre: "Nos photos", de: "", photos: []};
+    fichiers = d.fichiers;
+  };
+  const url = async i => { if (!urls.has(i)) urls.set(i, gpLirePhoto(id, cle, i, fichiers[i])); return urls.get(i); };
+  const ordre = () => meta.photos.map((p, i) => ({...p, i})).filter(p => fichiers[p.i]).sort((a, b) => b.ajout - a.ajout || b.date - a.date);
+  const legende = p => [p.lieu, p.date ? new Date(p.date).toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"}) : ""].filter(Boolean).join(" · ");
+  try { await charger(); } catch (e) { Z.innerHTML = `<p class="gp-attente">😕 ${esc(e.message)}</p>`; return; }
+  const vuAvant = +localStorage.getItem("gp_vu_" + id) || 0; localStorage.setItem("gp_vu_" + id, Date.now());
+  function grille() {
+    const L = ordre();
+    Z.innerHTML = `<header class="gp-tete"><h1>${esc(meta.titre || "Nos photos")}</h1><p>${meta.de ? `De la part ${/^[aeiouyéèêh]/i.test(meta.de) ? "d'" : "de "}${esc(meta.de)} · ` : ""}${L.length} photo${L.length > 1 ? "s" : ""}</p>
+      <button class="gp-gros gp-cadre">🖼️ Mode cadre photo</button></header>
+      <div class="gp-grille">${L.map(p => `<button class="gp-vig" data-i="${p.i}">${p.mini ? `<img src="${p.mini}" alt="">` : ""}${p.ajout > vuAvant && vuAvant ? `<span class="gp-neuf">Nouveau</span>` : ""}</button>`).join("")}</div>
+      <p class="gp-pied">Ces photos sont protégées : seules les personnes qui ont ce lien peuvent les voir. Fait avec Clic&Clap.</p>`;
+    Z.querySelectorAll(".gp-vig").forEach(b => b.onclick = () => plein(L.findIndex(p => p.i === +b.dataset.i)));
+    Z.querySelector(".gp-cadre").onclick = cadre;
+    L.slice(0, 60).forEach(async p => { try { const u = await url(p.i), im = Z.querySelector(`.gp-vig[data-i="${p.i}"] img`); if (im) im.src = u; } catch (e) {} });
+  }
+  function plein(n) {
+    const L = ordre(), V = document.body.appendChild(Object.assign(document.createElement("div"), {className: "gp-plein"}));
+    const montrer = async () => { const p = L[n]; V.innerHTML = `<img alt=""><div class="gp-leg">${esc(legende(p))}${p.com ? `<br><i>« ${esc(p.com)} »</i>` : ""}</div>
+      <button class="gp-nav g">◀</button><button class="gp-nav d">▶</button><button class="gp-fermer">✕ Fermer</button>`;
+      V.querySelector("img").src = await url(p.i);
+      V.querySelector(".g").onclick = () => { n = (n - 1 + L.length) % L.length; montrer(); }; V.querySelector(".d").onclick = () => { n = (n + 1) % L.length; montrer(); };
+      V.querySelector(".gp-fermer").onclick = () => V.remove(); };
+    let x0 = null; V.addEventListener("touchstart", e => x0 = e.touches[0].clientX); V.addEventListener("touchend", e => { if (x0 == null) return; const d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50) { n = (n + (d < 0 ? 1 : -1) + L.length) % L.length; montrer(); } x0 = null; });
+    montrer();
+  }
+  async function cadre() {
+    const C = document.body.appendChild(Object.assign(document.createElement("div"), {className: "gp-cadre-plein"}));
+    C.innerHTML = `<img class="a" alt=""><img class="b" alt=""><div class="gp-leg"></div><div class="gp-heure"></div><button class="gp-fermer">✕</button>`;
+    let verrou = null; try { verrou = await navigator.wakeLock.request("screen"); } catch (e) {}   // l'écran reste allumé
+    try { await C.requestFullscreen(); } catch (e) {}
+    let n = 0, actif = true, haut = true, derniere = Date.now();
+    const heure = () => { const d = new Date(); C.querySelector(".gp-heure").innerHTML = `${d.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"})}<small>${d.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"})}</small>`; };
+    const suivante = async () => {
+      if (!actif) return;
+      if (Date.now() - derniere > 30 * 60e3) { derniere = Date.now(); try { await charger(); } catch (e) {} }   // nouvelles photos de la famille
+      const L = ordre(); if (!L.length) return;
+      const p = L[n++ % L.length], im = C.querySelector(haut ? ".b" : ".a"), autre = C.querySelector(haut ? ".a" : ".b");
+      try { im.src = await url(p.i); await im.decode(); } catch (e) {}
+      im.classList.add("on"); autre.classList.remove("on"); haut = !haut;
+      C.querySelector(".gp-leg").textContent = legende(p);
+      heure();
+    };
+    const fin = () => { actif = false; clearInterval(t1); try { verrou && verrou.release(); } catch (e) {} try { document.fullscreenElement && document.exitFullscreen(); } catch (e) {} C.remove(); };
+    C.querySelector(".gp-fermer").onclick = fin;
+    document.addEventListener("visibilitychange", async () => { if (actif && document.visibilityState === "visible") try { verrou = await navigator.wakeLock.request("screen"); } catch (e) {} });
+    const t1 = setInterval(suivante, 9000); suivante();
+  }
+  grille();
+})();
+
+/* ---- côté famille : envoyer un album vers un lien (cadre) */
+async function gpMesLiens() { return (await lireReglage("liensGP")) || {}; }
+async function gpEnvoyer(a) {
+  const ov = document.body.appendChild(Object.assign(document.createElement("div"), {id: "film"}));
+  const fermer = () => ov.remove();
+  ov.innerHTML = `<div class="film-boite gp-env"><h3>👵 Envoyer aux grands-parents</h3><p class="film-etat">Vérification de votre compte…</p></div>`;
+  const B = ov.querySelector(".gp-env");
+  let distants;
+  try { distants = (await apiTP("/mes-liens")).liens; }
+  catch (e) { B.innerHTML = `<h3>👵 Envoyer aux grands-parents</h3><p>${e.statut === 401 ? "Pour créer un lien, connectez-vous d'abord (bouton « 👤 Mon compte » en haut). Les grands-parents, eux, n'auront besoin d'aucun compte." : esc(e.message)}</p><div class="actions"><button class="btn gp-x">Fermer</button></div>`; B.querySelector(".gp-x").onclick = fermer; return; }
+  const locaux = await gpMesLiens(), dispo = distants.filter(l => locaux[l.id]);
+  const photos = (a.selection && a.selection.length ? a.selection : a.photos).filter(p => !p.video && p.file).slice(0, 120);
+  B.innerHTML = `<h3>👵 Envoyer aux grands-parents</h3>
+    <p>Ils recevront un <b>lien à ouvrir sur leur tablette ou leur téléphone</b>, sans compte ni mot de passe. Les photos sont chiffrées : seules les personnes qui ont le lien peuvent les voir.</p>
+    <p><b>${photos.length} photos</b> de « ${esc(a.titre)} » seront ajoutées.</p>
+    ${dispo.length ? `<p>Ajouter au cadre existant :</p><div class="actions">${dispo.map(l => `<button class="btn prim gp-vers" data-id="${l.id}">🖼️ ${esc(locaux[l.id].nom)} (${l.nb} photos)</button>`).join("")}</div><p>ou</p>` : ""}
+    <label class="gp-nom">Nom du nouveau lien <input value="Les photos pour Mamie et Papi" maxlength="60"></label>
+    <div class="actions"><button class="btn ${dispo.length ? "" : "prim "}gp-nouveau">➕ Créer un nouveau lien</button><button class="btn gp-x">Annuler</button></div>`;
+  B.querySelector(".gp-x").onclick = fermer;
+  const go = async (lid, nom) => {
+    B.innerHTML = `<h3>👵 Envoi en cours…</h3><p class="film-etat">Préparation…</p>`; const etat = B.querySelector(".film-etat");
+    try {
+      let L = locaux[lid];
+      if (!L) { const k = await crypto.subtle.generateKey({name: "AES-GCM", length: 256}, true, ["encrypt", "decrypt"]); L = locaux[lid] = {nom, cle: tpB64u(await crypto.subtle.exportKey("raw", k)), photos: []}; }
+      const cle = await gpCle(L.cle), deja = new Set(L.photos.map(p => p.id)), neuves = photos.filter(p => !deja.has(idPhoto(p)));
+      const blobs = [];
+      for (const [j, p] of neuves.entries()) {
+        etat.textContent = `Préparation des photos… ${j + 1} / ${neuves.length}`;
+        try { const im = await decoder(p.file, 1600), r = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); im.close();
+          blobs.push({p, data: await tpChiffrer(cle, new Uint8Array(await (await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.82))).arrayBuffer())), mini: await miniPartage(p)}); } catch (e) {}
+      }
+      if (blobs.length) {
+        const {debut} = await apiTP(`/liens/${lid}/fichiers`, {body: {fichiers: blobs.map(b => ({taille: b.data.length, morceaux: 1}))}});
+        let fait = 0;
+        await Promise.all([0, 1, 2].map(async w => { for (let j = w; j < blobs.length; j += 3) { await apiTP(`/liens/${lid}/f/${debut + j}/0`, {method: "PUT", body: blobs[j].data}); etat.textContent = `Envoi… ${++fait} / ${blobs.length}`; } }));
+        const t = Date.now(), l = lieuDe;
+        blobs.forEach((b, j) => { const li = l(b.p); L.photos[debut + j] = {id: idPhoto(b.p), date: +b.p.date, lieu: li ? li.ville : "", com: (typeof commentaire === "function" && commentaire(b.p)) || "", mini: b.mini, ajout: t}; });
+      }
+      const de = (TP.moi && TP.moi.compte && TP.moi.compte.nom) || "";
+      const meta = tpB64u(await tpChiffrer(cle, new TextEncoder().encode(JSON.stringify({v: 1, titre: L.nom, de, photos: L.photos.map(({id, ...x}) => x)}))));
+      await apiTP(`/liens/${lid}/meta`, {body: {meta}});
+      await ecrireReglage("liensGP", locaux);
+      const adr = `${location.origin}/#lien=${lid}.${L.cle}`;
+      confettis();
+      B.innerHTML = `<h3>✅ C'est envoyé !</h3><p>${blobs.length} nouvelle${blobs.length > 1 ? "s" : ""} photo${blobs.length > 1 ? "s" : ""} dans « ${esc(L.nom)} ».</p>
+        <p>Envoyez ce lien aux grands-parents <b>une seule fois</b> : les photos que vous ajouterez ensuite apparaîtront toutes seules, même en mode cadre photo.</p>
+        <input class="gp-adr" readonly value="${esc(adr)}">
+        <div class="actions"><button class="btn prim gp-partager">📤 Envoyer le lien</button><button class="btn gp-copier">📋 Copier</button><button class="btn gp-x">Fermer</button></div>
+        <p class="sub">Sur leur tablette : ouvrez le lien, puis touchez « 🖼️ Mode cadre photo ». Les photos défilent, l'écran reste allumé.</p>`;
+      B.querySelector(".gp-x").onclick = fermer;
+      B.querySelector(".gp-copier").onclick = async () => { try { await navigator.clipboard.writeText(adr); avis("📋 Lien copié."); } catch (e) { B.querySelector(".gp-adr").select(); } };
+      B.querySelector(".gp-partager").onclick = async () => { try { await navigator.share({title: L.nom, text: "Nos dernières photos 📸", url: adr}); } catch (e) { if (e.name !== "AbortError") B.querySelector(".gp-copier").click(); } };
+      window.GP_DERNIER = adr;
+    } catch (e) { B.innerHTML = `<h3>👵</h3><p>⚠️ L'envoi n'a pas abouti : ${esc(e.message)}</p><div class="actions"><button class="btn gp-x">Fermer</button></div>`; B.querySelector(".gp-x").onclick = fermer; }
+  };
+  B.querySelectorAll(".gp-vers").forEach(b => b.onclick = () => go(b.dataset.id));
+  B.querySelector(".gp-nouveau").onclick = async () => { const nom = B.querySelector(".gp-nom input").value.trim() || "Nos photos"; try { const {id} = await apiTP("/liens", {body: {}}); go(id, nom); } catch (e) { avis("⚠️ " + e.message); } };
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest(".gp-b"); if (!b) return;
+  const art = b.closest(".album"), a = ETAT && ETAT.vue && ETAT.vue.albums.find(x => x.id === art.id);
+  if (a) gpEnvoyer(a);
+});
+/* ================================================================ 👨‍👩‍👧 Album de famille qui se remplit tout seul
+   On demande les photos d'un voyage à la famille ; chacun répond en un toucher avec ses photos des mêmes dates (sélection automatique).
+   Tout passe par le partage chiffré existant. Rien n'entre dans la photothèque de personne sans son accord : l'album de famille est une vue à part. */
+const famDates = (d, f) => { const o = {day: "numeric", month: "long"}; return new Date(d).toDateString() === new Date(f).toDateString() ? new Date(d).toLocaleDateString("fr-FR", {...o, year: "numeric"}) : `du ${new Date(d).toLocaleDateString("fr-FR", o)} au ${new Date(f).toLocaleDateString("fr-FR", {...o, year: "numeric"})}`; };
+function famMesPhotos(d) {
+  if (!ETAT.vue) return null;
+  const a = d.debut - 12 * 36e5, b = d.fin + 12 * 36e5;
+  return ETAT.vue.photos.filter(p => p.file && pourAlbums(p) && +p.date >= a && +p.date <= b);
+}
+function famChoix(L, n = 60) { return L.length <= n ? L : (typeof selectionner === "function" ? selectionner(L, n) : L.slice(0, n)); }
+async function famDemander(a) {
+  const ov = document.body.appendChild(Object.assign(document.createElement("div"), {id: "film"})), fermer = () => ov.remove();
+  ov.innerHTML = `<div class="film-boite gp-env"><h3>👨‍👩‍👧 Album de famille</h3><p class="film-etat">Recherche de votre famille…</p></div>`;
+  const B = ov.querySelector(".gp-env");
+  let D; try { D = TP.dest = await apiTP("/destinataires"); }
+  catch (e) { B.innerHTML = `<h3>👨‍👩‍👧 Album de famille</h3><p>${e.statut === 401 ? "Connectez-vous d'abord (bouton « 👤 Mon compte » en haut), puis invitez votre famille." : esc(e.message)}</p><div class="actions"><button class="btn gp-x">Fermer</button></div>`; B.querySelector(".gp-x").onclick = fermer; return; }
+  const deb = Math.min(...a.photos.map(p => +p.date)), fin = Math.max(...a.photos.map(p => +p.date)), d = {cle: "fam-" + deb, titre: a.titre, debut: deb, fin};
+  if (!D.destinataires.length) { B.innerHTML = `<h3>👨‍👩‍👧 Album de famille</h3><p>Votre famille n'est pas encore dans Clic&Clap. Invitez-la depuis « 👤 Mon compte » → « Inviter un membre », puis revenez ici.</p><div class="actions"><button class="btn gp-x">Fermer</button></div>`; B.querySelector(".gp-x").onclick = fermer; return; }
+  const miennes = famChoix(a.photos.filter(p => !p.video && p.file));
+  B.innerHTML = `<h3>👨‍👩‍👧 Album de famille</h3><p>Demandez à vos proches leurs photos de « <b>${esc(a.titre)}</b> » (${famDates(deb, fin)}). Ils n'auront qu'un bouton à toucher : Clic&Clap retrouve tout seul leurs photos de ces dates.</p>
+    <div class="fam-qui">${D.destinataires.map(x => `<label><input type="checkbox" value="${esc(x.id)}" checked> ${esc(x.nom)}</label>`).join("")}</div>
+    <label class="fam-aussi"><input type="checkbox" checked> Leur envoyer aussi mes ${miennes.length} plus belles photos</label>
+    <div class="actions"><button class="btn prim fam-go">📨 Demander leurs photos</button><button class="btn gp-x">Annuler</button></div>`;
+  B.querySelector(".gp-x").onclick = fermer;
+  B.querySelector(".fam-go").onclick = async () => {
+    const ids = [...B.querySelectorAll(".fam-qui input:checked")].map(i => i.value); if (!ids.length) return;
+    const aussi = B.querySelector(".fam-aussi input").checked; fermer();
+    const petit = new File([JSON.stringify(d)], "demande.json", {type: "application/json"});
+    await tpEnvoyer([{file: petit, nom: "demande.json", date: new Date()}], `📸 Vos photos de « ${a.titre} » ?`, ids, {demande: d});
+    if (aussi && miennes.length) await tpEnvoyer(miennes, `👨‍👩‍👧 ${a.titre}`, ids, {famille: d});
+    const F = (await lireReglage("famAlbums")) || {}; F[d.cle] = d; await ecrireReglage("famAlbums", F);
+  };
+}
+function famCarteDemande(it, Z) {
+  const d = it.meta.demande, L = famMesPhotos(d), c = document.createElement("article"); c.className = "tp-recu fam-dem" + (it.etat === "nouveau" ? " neuf" : "");
+  const deja = it.etat === "ajoute";
+  c.innerHTML = `<div class="tp-recu-tete"><span class="tp-av">👋</span><div><b>${esc(it.de.nom)} vous demande vos photos</b><br><span class="sub">« ${esc(d.titre)} » · ${famDates(d.debut, d.fin)} · ${tpQuand(it.cree)}</span></div></div>
+    ${deja ? `<p>✅ Vous avez déjà envoyé vos photos.</p>` : L == null ? `<p class="sub">Ouvrez d'abord vos photos (« Ranger ma photothèque »), puis revenez ici : Clic&Clap retrouvera celles de ces dates.</p>`
+      : L.length ? `<p>Clic&Clap a trouvé <b>${L.length} photo${L.length > 1 ? "s" : ""}</b> de ces dates chez vous${L.length > 60 ? ` (les 60 plus belles seront envoyées)` : ""}.</p><div class="actions"><button class="btn prim fam-rep">📤 Envoyer mes photos à ${esc(it.de.nom)}</button><button class="btn lien fam-non">Non merci</button></div>`
+      : `<p class="sub">Vous n'avez pas de photo de ces dates.</p><div class="actions"><button class="btn lien fam-non">Retirer</button></div>`}`;
+  const marquer = async e => { try { await apiTP(`/partages/${it.id}/etat`, {body: {etat: e}}); it.etat = e; tpMajBouton(); } catch (x) {} };
+  if (it.etat === "nouveau") marquer("vu");
+  const r = c.querySelector(".fam-rep"); if (r) r.onclick = async () => { r.disabled = true; await tpEnvoyer(famChoix(L), `👨‍👩‍👧 ${d.titre}`, [it.de.id], {famille: d}); await marquer("ajoute"); tpRendre(); };
+  const n = c.querySelector(".fam-non"); if (n) n.onclick = async () => { await marquer("retire"); TP.recus = TP.recus.filter(x => x !== it); tpRendre(); };
+  Z.appendChild(c);
+}
+function famCarteAlbum(groupe, Z) {
+  const d = groupe[0].meta.famille, qui = [...new Set(groupe.map(it => it.de.nom))], nb = groupe.reduce((s, it) => s + it.meta.fichiers.length, 0), mes = famMesPhotos(d) || [];
+  const c = document.createElement("article"); c.className = "tp-recu fam-alb";
+  c.innerHTML = `<div class="tp-recu-tete"><span class="tp-av">👨‍👩‍👧</span><div><b>Album de famille : ${esc(d.titre)}</b><br><span class="sub">${famDates(d.debut, d.fin)} · photos de ${esc([...(mes.length ? ["vous"] : []), ...qui].join(", "))} · ${nb + mes.length} photos en tout</span></div></div>
+    <div class="tp-minis"></div><div class="actions"><button class="btn prim fam-film">🎬 Film de famille</button><button class="btn fam-tout">👀 Tout voir ensemble</button></div><p class="sub tp-etat"></p>`;
+  const M = c.querySelector(".tp-minis"), etat = c.querySelector(".tp-etat");
+  const recus = groupe.flatMap(it => it.meta.fichiers.map((f, i) => ({it, i, f}))).sort((x, y) => x.f.date - y.f.date);
+  recus.slice(0, 24).forEach(({it, i, f}) => { const b = document.createElement("button"); b.className = "tp-mini"; if (f.mini) b.style.backgroundImage = `url("${f.mini}")`; b.title = `De ${it.de.nom}`;
+    b.onclick = async () => { try { voir({file: await tpFichier(it, i), nom: f.nom, date: new Date(f.date), recu: true, mini: f.mini}); } catch (e) { etat.textContent = e.message; } }; M.appendChild(b); });
+  const tout = async () => { const out = [...mes], vus = new Set(mes.map(p => p.nom + "|" + (+p.date))); let k = 0; for (const {it, i, f} of recus) { etat.textContent = `Réception des photos de la famille… ${++k}/${recus.length}`; if (f.video || vus.has(f.nom + "|" + f.date)) continue; vus.add(f.nom + "|" + f.date); try { out.push({file: await tpFichier(it, i), nom: f.nom, date: new Date(f.date), lat: null, recu: true, de: it.de.nom}); } catch (e) {} } etat.textContent = ""; return out.sort((x, y) => x.date - y.date); };
+  c.querySelector(".fam-film").onclick = async e => { e.currentTarget.disabled = true; const P = await tout(); e.target.disabled = false; tpFermer(); filmAlbum({titre: `${d.titre} · en famille`, photos: P, groupe: null}); };
+  c.querySelector(".fam-tout").onclick = async e => { e.currentTarget.disabled = true; const P = await tout(); e.target.disabled = false; tpFermer(); famVue(d, P); };
+  Z.appendChild(c);
+}
+function famVue(d, P) {
+  const V = document.body.appendChild(Object.assign(document.createElement("div"), {id: "film"}));
+  V.innerHTML = `<div class="film-boite fam-vue"><h3>👨‍👩‍👧 ${esc(d.titre)}</h3><p class="sub">${P.length} photos de toute la famille, dans l'ordre du voyage.</p><div class="fam-grille"></div><div class="actions"><button class="btn gp-x">Fermer</button></div></div>`;
+  const G = V.querySelector(".fam-grille");
+  P.forEach(p => { const b = document.createElement("button"); b.className = "fam-v"; const u = URL.createObjectURL(p.file); b.innerHTML = `<img src="${u}" loading="lazy" alt="">${p.de ? `<span>${esc(p.de)}</span>` : ""}`; b.onclick = () => voir(p); G.appendChild(b); });
+  V.querySelector(".gp-x").onclick = () => { V.querySelectorAll("img").forEach(i => URL.revokeObjectURL(i.src)); V.remove(); };
+}
+const _tpRendreRecus = tpRendreRecus;
+tpRendreRecus = function (Z) {
+  const tous = TP.recus, dem = tous.filter(it => it.ok && it.meta.demande), fam = tous.filter(it => it.ok && it.meta.famille);
+  TP.recus = tous.filter(it => !dem.includes(it));
+  try { _tpRendreRecus(Z); } finally { TP.recus = tous; }
+  if (!dem.length && !fam.length) return;
+  if (!TP.recus.filter(it => !dem.includes(it)).length) Z.innerHTML = "";
+  const tete = document.createElement("div"); Z.prepend(tete);
+  dem.forEach(it => famCarteDemande(it, tete));
+  const G = new Map(); fam.forEach(it => { const k = it.meta.famille.cle; G.set(k, [...(G.get(k) || []), it]); });
+  G.forEach(g => famCarteAlbum(g, tete));
+};
+document.addEventListener("click", e => {
+  const b = e.target.closest(".fam-b"); if (!b) return;
+  const art = b.closest(".album"), a = ETAT && ETAT.vue && ETAT.vue.albums.find(x => x.id === art.id);
+  if (a) famDemander(a);
+});
 </script>
 </body>
 </html>
