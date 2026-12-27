@@ -492,6 +492,26 @@ html.natif .masse-b, html.natif .installer-rac, html.natif .iphone-guide { displ
 #film .film-boite{background:#fff;border-radius:22px;padding:18px;max-width:440px;width:100%;max-height:96vh;overflow:auto;text-align:center}
 #film h3{margin:4px 0 8px}#film canvas,#film video{width:auto;max-width:100%;max-height:62vh;aspect-ratio:9/16;border-radius:14px;background:#000;display:block;margin:8px auto}
 #film .actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}#film .film-etat{color:#475569;margin:0}
+
+.liberer{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;background:linear-gradient(120deg,#dcfce7,#e0f2fe);border:2px solid #86efac;border-radius:20px;padding:14px 20px;margin:10px 0 16px}
+.liberer .lib-gros{display:flex;flex-direction:column;align-items:center;line-height:1.1}.liberer .lib-gros b{font-size:40px;color:#15803d}.liberer .lib-gros small{color:#334155}
+.liberer .lib-det{flex:1 1 260px;display:flex;flex-direction:column;gap:3px;font-size:14px;color:#334155}.liberer .lib-deja{color:#15803d;font-weight:600}
+.liberer.ok{display:block;font-size:15px}
+
+#cv-gratter{width:100%;height:auto;border-radius:16px;display:block;background:#e0f2fe}
+.gratte-score{font-size:18px;margin:8px 0}.drapeaux{display:flex;flex-wrap:wrap;gap:6px}.drapeaux span{background:#fff7ed;border:1px solid #fed7aa;border-radius:99px;padding:3px 10px;font-size:14px}
+.bdgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.bdg{border:2px dashed #cbd5e1;border-radius:16px;padding:10px;text-align:center;display:flex;flex-direction:column;gap:3px;filter:grayscale(1);opacity:.75}
+.bdg.ok{filter:none;opacity:1;border:2px solid #fbbf24;background:linear-gradient(160deg,#fffbeb,#fef3c7)}
+.bdg .b-ic{font-size:34px}.bdg small{color:#64748b;font-size:12px}.bdg i{color:#b45309;font-style:normal;font-weight:700;font-size:13px}
+.b-barre{height:6px;background:#e2e8f0;border-radius:9px;overflow:hidden}.b-barre div{height:100%;background:#60a5fa}
+.bilan-chiffres{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.bilan-chiffres div{flex:1 1 120px;background:#eff6ff;border-radius:14px;padding:10px;text-align:center;display:flex;flex-direction:column}
+.bilan-chiffres b{font-size:26px;color:#1d4ed8}.bilan-mois{display:flex;gap:4px;height:120px;align-items:flex-end;margin:12px 0}
+.bilan-mois div{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end}.bilan-mois span{width:70%;background:#93c5fd;border-radius:6px 6px 0 0;min-height:2px}
+.bilan-mois span.max{background:#f59e0b}.bilan-mois small{font-size:10px;color:#64748b}
+
+.impr-une{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#fef3c7;border-radius:14px;padding:10px 14px;margin-bottom:10px}.impr-une small{flex:1 1 220px;color:#475569}
+#film .impr{text-align:left}#film .impr h3{text-align:center}.impr-etapes{padding-left:22px;line-height:1.6}.impr-etapes li{margin:6px 0}#film .avert{background:#fff7ed;border-radius:10px;padding:8px 10px;font-size:14px}
 </style>
 </head>
 <body>
@@ -3135,8 +3155,10 @@ function tableauDeBord(tout, photos, res, albums) {
   // En-tête
   h.push(`<header class="entete"><div><h1>Mes photos, triées</h1>
     <p>${n ? `Du ${dateTxt(photos[0].date)} au ${dateTxt(photos[n - 1].date)}` : ""}${res.lDom ? ` · domicile : ${esc(res.lDom.ville)}` : ""}${RACINE ? ` · dossier « ${esc(RACINE.name)} »` : ""}</p></div></header>`);
+  h.push(bandeauLiberer(tout));
   const nbVid = (ETAT.videos || []).filter(pourVideos).length;
   h.push(`<div class="onglets"><button data-onglet="albums" class="${(ETAT.onglet || "albums") === "albums" ? "on" : ""}">📚 Mes photos & albums</button>
+    <button data-onglet="monde" class="${ETAT.onglet === "monde" ? "on" : ""}">🏆 Mon monde</button>
     <button data-onglet="videos" class="${ETAT.onglet === "videos" ? "on" : ""}">🎬 Vidéos (${nf(nbVid)})</button>
     <button data-onglet="retouches" class="${ETAT.onglet === "retouches" ? "on" : ""}">✨ Retouches légères${ETAT.retouches ? ` (${ETAT.retouches.filter(x => x.etat === "proposee").length})` : ""}</button>
     <input id="recherche" type="search" placeholder="🔍 Rechercher : lieu, date, personne, mot…" autocomplete="off">
@@ -4149,7 +4171,7 @@ async function ouvrirLivre(a, zone) {
         <p class="sub">Pour changer la photo de couverture : passez la souris sur une photo du livre et cliquez sur 🖼️.${L.couv ? ` <button class="btn lien couv-auto">Revenir à la couverture automatique</button>` : ""}</p>
         <div class="actions"><button class="btn prim pl-ok">✓ Appliquer</button>${L.titre != null || L.texte || L.sousTitre ? `<button class="btn lien pl-raz">Revenir au titre automatique</button>` : ""}</div></details>
       <div class="planches"></div>
-      <div class="export-livre"><h4>📦 Exporter pour un site de livre photo</h4>
+      <div class="export-livre"><div class="impr-une"><button class="btn prim exp-impr">🖨️ Faire imprimer mon livre</button><small>Un fichier prêt pour l'imprimeur, au vrai format, en haute définition, avec le guide pour commander.</small></div><h4>📦 Autres exports pour un site de livre photo</h4>
         <div class="exp-choix">
           <div><button class="btn prim exp-pdf">📄 Livre complet en PDF</button><small>Un seul fichier avec toutes les pages, en haute définition. Pour les sites qui acceptent l'import d'un PDF (par exemple Blurb ou Lulu).</small></div>
           <div><button class="btn prim exp-pages">🖼️ Pages prêtes à imprimer (JPEG)</button><small>Une image par page, numérotée dans l'ordre. Sur la plupart des sites (Photobox, CEWE, Monalbumphoto, Cheerz…), choisissez un livre au même format, une mise en page « 1 photo pleine page », et importez les images dans l'ordre.</small></div>
@@ -4229,6 +4251,7 @@ async function ouvrirLivre(a, zone) {
       telecharger(await creerZip(ent), `Livre - ${propre(a.titre)} - pages.zip`);
       b.textContent = t; b.disabled = false;
     };
+    zone.querySelector(".exp-impr").onclick = e => imprimerLivre(a, C, L, e.currentTarget);
   };
   rendre();
   zone.scrollIntoView({block: "nearest"});
@@ -4344,7 +4367,7 @@ function afficher(tout, photos, res, albums, qualite) {
   h.push(`<footer>Noms de lieux : GeoNames (CC-BY 4.0). Photos iPhone (HEIC) lues avec libheif (LGPL-3.0). Tout le traitement a lieu dans votre navigateur.</footer>`);
   const html = h.join("").split("<!--ONGLET-->");
   const o = ETAT.onglet || "albums", cl = k => o === k ? "" : ' class="cache"';
-  R.innerHTML = html[0] + `<div id="vue-albums"${cl("albums")}>${html[1]}</div><div id="vue-retouches"${cl("retouches")}></div><div id="vue-videos"${cl("videos")}></div>`;
+  R.innerHTML = html[0] + `<div id="vue-albums"${cl("albums")}>${html[1]}</div><div id="vue-retouches"${cl("retouches")}></div><div id="vue-videos"${cl("videos")}></div><div id="vue-monde"${cl("monde")}></div>`;
   ETAT.groupeDe = null; for (const p of tout) p._txt = undefined;
   $("#recherche").oninput = e => {
     if (ETAT.onglet && ETAT.onglet !== "albums") R.querySelector('.onglets [data-onglet="albums"]').click();
@@ -4355,7 +4378,8 @@ function afficher(tout, photos, res, albums, qualite) {
     ETAT.onglet = b.dataset.onglet;
     R.querySelectorAll(".onglets button").forEach(x => x.classList.toggle("on", x === b));
     R.querySelector(".onglets .sommaire").classList.toggle("cache", ETAT.onglet !== "albums");
-    for (const k of ["albums", "retouches", "videos"]) $("#vue-" + k).classList.toggle("cache", ETAT.onglet !== k);
+    for (const k of ["albums", "retouches", "videos", "monde"]) $("#vue-" + k).classList.toggle("cache", ETAT.onglet !== k);
+    if (ETAT.onglet === "monde") rendreMonde();
     if (ETAT.onglet === "albums" && CARTE) setTimeout(() => CARTE.invalidateSize(), 30);
     if (ETAT.onglet === "retouches") rendreRetouches();
     if (ETAT.onglet === "videos") rendreVideos();
@@ -4363,6 +4387,8 @@ function afficher(tout, photos, res, albums, qualite) {
   if (o === "retouches") setTimeout(rendreRetouches);
   if (!ETAT.retouches && !ETAT.rtEnCours) setTimeout(() => { if (!ETAT.retouches && !ETAT.rtEnCours) chercherRetouches(null); }, 2500);   // propositions prêtes sans rien demander
   if (o === "videos") setTimeout(rendreVideos);
+  if (o === "monde") setTimeout(rendreMonde);
+  setTimeout(() => { try { badgeGagne(); } catch (e) {} }, 4000);
 
   albums.forEach((a, i) => a.id = "album-" + i);
   brancherCouvertures($("#s-albums"), defsAlbums(albums), "data-f");
@@ -4926,9 +4952,10 @@ function afficherSuppression(liste, Z0, DOS = DOSSIERS_COTE) {
     b.disabled = true;
     let i = 0, erreurs = 0;
     for (const x of c) {
-      try { await x.dir.removeEntry(x.nom); x.supprime = true; } catch (err) { erreurs++; console.warn(x.chemin, err); }
+      try { await x.dir.removeEntry(x.nom); x.supprime = true; x._lib = 1; } catch (err) { erreurs++; console.warn(x.chemin, err); }
       if (++i % 20 === 0) b.textContent = `Suppression… ${i}/${c.length}`;
     }
+    ccLibere(c.filter(x => x._lib).reduce((s, x) => s + (x.taille || (x.file && x.file.size) || 0), 0));
     // on retire les sous-dossiers devenus vides
     const vider = async (dir) => {
       let vide = true;
@@ -6582,6 +6609,7 @@ if (NATIF) (() => {
       try {
         const r = await natif("supprimer", {ids: liste.map(p => p.file._natif)});
         if (!r.ok) { ev.target.disabled = false; ev.target.textContent = `🗑️ Supprimer maintenant (${liste.length})`; avis("Suppression annulée : rien n'a été supprimé."); return; }
+        ccLibere(liste.reduce((s, p) => s + tailleOrig(p), 0));
         await majPanier([], liste);
         await bibTx("readwrite", st => { for (const p of liste) st.delete(cleBib(p.file)); });
         confettis();
@@ -6732,7 +6760,7 @@ async function filmAlbum(a, humeur = Math.floor(Math.random() * 3)) {
     const jours = Math.max(1, Math.round((new Date(fin).setHours(0, 0, 0, 0) - new Date(debut).setHours(0, 0, 0, 0)) / 864e5) + 1);
     const pays = new Set(lieux.map(l => l.pays).filter(Boolean));
     const titre = a.titre || "Nos souvenirs";
-    const dates = (() => { const d1 = new Date(debut), d2 = new Date(fin); return jours === 1 ? d1.toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"}) : `${d1.toLocaleDateString("fr-FR", {day: "numeric", month: "long"})} → ${d2.toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"})}`; })();
+    const dates = a.annee ? "Une année de souvenirs" : (() => { const d1 = new Date(debut), d2 = new Date(fin); return jours === 1 ? d1.toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"}) : `${d1.toLocaleDateString("fr-FR", {day: "numeric", month: "long"})} → ${d2.toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"})}`; })();
     const jourDe = p => Math.round((new Date(p.date).setHours(0, 0, 0, 0) - new Date(debut).setHours(0, 0, 0, 0)) / 864e5) + 1;
     const fond = x.createLinearGradient(0, 0, 0, FILM_H); fond.addColorStop(0, "#bae6fd"); fond.addColorStop(0.55, "#60a5fa"); fond.addColorStop(1, "#2563eb");
 
@@ -6753,7 +6781,7 @@ async function filmAlbum(a, humeur = Math.floor(Math.random() * 3)) {
       x.fillStyle = "#fde047"; x.strokeStyle = "#1e1b4b"; x.lineWidth = 5; x.beginPath(); x.roundRect(-w / 2, -34, w, 68, 14); x.fill(); x.stroke();
       x.fillStyle = "#1e1b4b"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(txt, 0, 2); x.restore(); x.globalAlpha = 1;
     };
-    const legende = p => { const l = lieuDe(p); return `Jour ${jourDe(p)}${l ? " · " + l.ville : ""}`; };
+    const legende = p => { const l = lieuDe(p); return `${a.annee ? new Date(p.date).toLocaleDateString("fr-FR", {month: "long"}).replace(/^./, c => c.toUpperCase()) : "Jour " + jourDe(p)}${l ? " · " + l.ville : ""}`; };
     function plan(pl, tl, alpha) {
       if (pl.type === "titre") {
         const im = imgs[0];
@@ -6798,7 +6826,8 @@ async function filmAlbum(a, humeur = Math.floor(Math.random() * 3)) {
         x.globalAlpha = alpha; filmTexte(x, "▶ " + legende(pl.v.p), FILM_W / 2, FILM_H - 120, 32); x.globalAlpha = 1;
       } else if (pl.type === "fin") {
         x.fillStyle = fond; x.fillRect(0, 0, FILM_W, FILM_H);
-        const L = [`${jours} jour${jours > 1 ? "s" : ""}`, lieux.length ? `${lieux.length} lieu${lieux.length > 1 ? "x" : ""}${pays.size > 1 ? ` · ${pays.size} pays` : ""}` : null, `${a.photos.length} photos`].filter(Boolean);
+        const nbV = a.annee && ETAT.vue ? ETAT.vue.res.groupes.filter(g => g.type === "voyage" && g.debut.getFullYear() === a.annee).length : 0;
+        const L = [a.annee ? (nbV ? `${nbV} voyage${nbV > 1 ? "s" : ""}` : `${a.annee}`) : `${jours} jour${jours > 1 ? "s" : ""}`, lieux.length ? `${lieux.length} lieu${lieux.length > 1 ? "x" : ""}${pays.size > 1 ? ` · ${pays.size} pays` : ""}` : null, `${a.photos.length} photos`].filter(Boolean);
         L.forEach((s, k) => { const ap = filmEase((tl - 0.3 - k * 0.35) / 0.5); x.globalAlpha = ap; filmTexte(x, s, FILM_W / 2, 470 + k * 110 + 30 * (1 - ap), 64); });
         x.globalAlpha = filmEase((tl - 1.6) / 0.6); filmClap(x, FILM_W / 2, 950, 0.8, 0); filmTexte(x, "Fait avec Clic&Clap", FILM_W / 2, 1090, 30, "#e0f2fe", 600);
         x.globalAlpha = 1; const noir = filmEase((tl - pl.d + 0.8) / 0.8); if (noir > 0) { x.fillStyle = `rgba(0,0,0,${noir})`; x.fillRect(0, 0, FILM_W, FILM_H); }
@@ -6833,6 +6862,7 @@ async function filmAlbum(a, humeur = Math.floor(Math.random() * 3)) {
       <div class="actions"><button class="btn prim film-partager">📤 Partager / Enregistrer</button><button class="btn film-refaire">🎵 Refaire avec une autre musique</button><button class="btn film-fermer">Fermer</button></div>
       <p class="sub">${Math.round(total)} secondes · ${(blob.size / 1e6).toFixed(1).replace(".", ",")} Mo. Pour l'envoyer sur WhatsApp, Instagram ou par message, touchez « Partager ».</p>`;
     window.FILM_DERNIER = {blob, total, mime};
+    localStorage.setItem("cc_films", (+localStorage.getItem("cc_films") || 0) + 1); try { badgeGagne(); } catch (e) {}
     confettis();
     const telecharger = () => { const l = document.createElement("a"); l.href = url; l.download = nom; document.body.appendChild(l); l.click(); l.remove(); };
     ov.querySelector(".film-partager").onclick = async () => {
@@ -6852,6 +6882,204 @@ document.addEventListener("click", e => {
   const art = b.closest(".album"), a = ETAT && ETAT.vue && ETAT.vue.albums.find(x => x.id === art.id);
   if (a) filmAlbum(a);
 });
+/* ================================================================ 💾 « Libérez X Go » */
+function tailleOrig(p) {
+  const f = p.file, t = f && (f._taille || f.size);
+  if (!NATIF && t && t < 1e9 && !(f && f._leger && !f._taille)) return t;
+  return p.video ? Math.max(3, p.duree || 10) * 2.2e6 : 2.8e6;   // moyennes iPhone (photo HEIC/JPEG, vidéo 1080p)
+}
+function txtOctets(o) {
+  return o >= 1e9 ? `${(o / 1e9).toFixed(o >= 1e10 ? 0 : 1).replace(".", ",")} Go` : `${Math.max(1, Math.round(o / 1e6))} Mo`;
+}
+function ccLibere(octets) {
+  if (!(octets > 0)) return;
+  const tot = (+localStorage.getItem("cc_libere") || 0) + octets; localStorage.setItem("cc_libere", tot);
+  try { avis(`🎉 ${txtOctets(octets)} libérés ! (${txtOctets(tot)} depuis le début)`); } catch (e) {}
+  try { if (typeof badgeGagne === "function") badgeGagne(); } catch (e) {}
+}
+function bandeauLiberer(tout) {
+  const cats = [["doublon", "doublons", "👯"], ["floue", "floues", "🌫️"], ["inutile", "captures et inutiles", "🧾"]];
+  const lignes = cats.map(([c, l, ic]) => { const L = tout.filter(p => categorie(p) === c && !p.garde); return {l, ic, n: L.length, o: L.reduce((s, p) => s + tailleOrig(p), 0)}; });
+  const ratees = (ETAT.videos || []).filter(v => !v.live && !v.deplace && v.duree != null && v.duree < 1.5);
+  if (ratees.length) lignes.push({l: "vidéos ratées (moins d'une seconde)", ic: "🎞️", n: ratees.length, o: ratees.reduce((s, v) => s + tailleOrig(v), 0)});
+  const tot = lignes.reduce((s, x) => s + x.o, 0), deja = +localStorage.getItem("cc_libere") || 0;
+  if (tot < 30e6) return deja ? `<div class="liberer ok"><b>💾 ${txtOctets(deja)}</b> déjà libérés grâce à Clic&Clap. Bravo, tout est rangé !</div>` : "";
+  return `<div class="liberer"><div class="lib-gros"><small>Vous pouvez libérer</small><b>${txtOctets(tot)}</b><small>${NATIF ? "sur votre iPhone" : "d'espace"}</small></div>
+    <div class="lib-det">${lignes.filter(x => x.n).map(x => `<span>${x.ic} ${nf(x.n)} ${x.l} · <b>${txtOctets(x.o)}</b></span>`).join("")}
+    ${deja ? `<span class="lib-deja">✅ Déjà libéré : ${txtOctets(deja)}</span>` : ""}</div>
+    <button class="btn prim lib-go">🧹 Faire le ménage</button></div>`;
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest(".lib-go")) return;
+  const o = document.querySelector('.onglets [data-onglet="albums"]'); if (o && ETAT.onglet && ETAT.onglet !== "albums") o.click();
+  const s = document.getElementById("s-nettoyage"); if (s) s.scrollIntoView({behavior: "smooth", block: "start"});
+});
+/* ================================================================ 🏆 Mon monde : carte à gratter, badges, bilan de l'année */
+const DRAPEAU = cc => cc && cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1f1e6 + c.charCodeAt(0) - 65)) : "🏳️";
+function dansAnneau(lo, la, r) { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > la) !== (yj > la) && lo < (xj - xi) * (la - yi) / (yj - yi) + xi) d = !d; } return d; }
+function dansGeo(g, lo, la) { const P = g.type === "Polygon" ? [g.coordinates] : g.coordinates; return P.some(p => dansAnneau(lo, la, p[0]) && !p.slice(1).some(h => dansAnneau(lo, la, h))); }
+function statsJeu() {
+  const V = ETAT.vue; if (!V) return null;
+  const photos = V.photos, gps = photos.filter(p => p.lat != null);
+  const pays = new Map(); for (const p of gps) { const l = lieuDe(p); if (l && l.cc) { const e = pays.get(l.cc) || {cc: l.cc, nom: l.pays || nomPays(l.cc), n: 0, d: p.date}; e.n++; if (p.date < e.d) e.d = p.date; pays.set(l.cc, e); } }
+  const villes = new Set(gps.map(p => { const l = lieuDe(p); return l && l.ville + l.cc; }).filter(Boolean));
+  const voyages = V.res.groupes.filter(g => g.type === "voyage");
+  let loin = 0; const dom = V.res.lDom; if (dom && dom.lat != null) for (const p of gps) loin = Math.max(loin, distanceKm([dom.lat, dom.lon], [p.lat, p.lon]));
+  const heures = photos.map(p => new Date(p.date).getHours());
+  const mois = new Set(photos.map(p => { const d = new Date(p.date); return d.getFullYear() * 12 + d.getMonth(); }));
+  return {photos, gps, pays: [...pays.values()].sort((a, b) => a.d - b.d), villes: villes.size, voyages, loin, aube: heures.filter(h => h >= 5 && h < 7).length, nuit: heures.filter(h => h >= 0 && h < 4).length,
+    mois: mois.size, fav: photos.filter(p => FAVORIS.has(idPhoto(p))).length, libere: +localStorage.getItem("cc_libere") || 0, films: +localStorage.getItem("cc_films") || 0, partages: +localStorage.getItem("cc_partages") || 0};
+}
+function badgesJeu(S) {
+  const B = (ic, nom, desc, val, but) => ({ic, nom, desc, val: Math.min(val, but), but, ok: val >= but});
+  return [
+    B("🧳", "Premier voyage", "Un voyage détecté dans vos photos", S.voyages.length, 1),
+    B("✈️", "Globe-trotter", "5 voyages", S.voyages.length, 5),
+    B("🗺️", "Explorateur", "5 pays visités", S.pays.length, 5),
+    B("🌍", "Citoyen du monde", "15 pays visités", S.pays.length, 15),
+    B("🏙️", "Collectionneur de villes", "25 villes en photo", S.villes, 25),
+    B("🛫", "Bout du monde", "Une photo à plus de 5 000 km de chez vous", Math.round(S.loin), 5000),
+    B("📸", "Mémoire vive", "1 000 photos rangées", S.photos.length, 1000),
+    B("❤️", "Cœur d'artichaut", "20 coups de cœur", S.fav, 20),
+    B("💾", "Grand ménage", "1 Go libéré", Math.round(S.libere / 1e6), 1000),
+    B("🎬", "Réalisateur", "Un film de voyage tourné", S.films, 1),
+    B("🌅", "Lève-tôt", "10 photos prises avant 7 h", S.aube, 10),
+    B("🦉", "Oiseau de nuit", "10 photos prises après minuit", S.nuit, 10),
+    B("📅", "Fidèle", "Des photos sur 24 mois différents", S.mois, 24),
+  ];
+}
+function badgeGagne() {
+  const S = statsJeu(); if (!S) return;
+  const ok = badgesJeu(S).filter(b => b.ok).map(b => b.nom), vus = JSON.parse(localStorage.getItem("cc_badges") || "[]");
+  const neufs = ok.filter(n => !vus.includes(n));
+  localStorage.setItem("cc_badges", JSON.stringify(ok));
+  if (neufs.length && vus.length + neufs.length > neufs.length) { try { confettis(); avis(`🏆 Nouveau badge : ${neufs.join(", ")} !`); } catch (e) {} }
+}
+async function carteGratter(cv, S) {
+  const monde = await chargerMonde(), W = cv.width, H = cv.height, x = cv.getContext("2d");
+  const px = lo => (lo + 180) / 360 * W, py = la => (84 - la) / 144 * H;   // -60° à 84° : sans l'Antarctique
+  const pts = []; const vu = new Set(); for (const p of S.gps) { const k = p.lat.toFixed(1) + "," + p.lon.toFixed(1); if (!vu.has(k)) { vu.add(k); pts.push([p.lon, p.lat]); } }
+  const visites = monde.features.filter(f => { const g = f.geometry; return pts.some(([lo, la]) => dansGeo(g, lo, la)); });
+  const dessiner = (feats, remp) => { for (const f of feats) { const P = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates; for (const poly of P) { x.beginPath(); for (const r of poly) r.forEach(([lo, la], i) => i ? x.lineTo(px(lo), py(la)) : x.moveTo(px(lo), py(la))); x.fillStyle = remp; x.fill("evenodd"); x.stroke(); } } };
+  x.fillStyle = "#e0f2fe"; x.fillRect(0, 0, W, H); x.strokeStyle = "rgba(255,255,255,.7)"; x.lineWidth = 0.6;
+  const argent = x.createLinearGradient(0, 0, W, H); argent.addColorStop(0, "#cbd5e1"); argent.addColorStop(0.5, "#e2e8f0"); argent.addColorStop(1, "#94a3b8");
+  dessiner(monde.features, argent);
+  const anciens = new Set(JSON.parse(localStorage.getItem("cc_gratte") || "[]")), cle = f => { const c = f.geometry.coordinates.flat(3); return c.length + ":" + c[0].toFixed(1); };
+  const neufs = visites.filter(f => !anciens.has(cle(f))), deja = visites.filter(f => anciens.has(cle(f)));
+  const or = x.createLinearGradient(0, 0, W, H); or.addColorStop(0, "#f59e0b"); or.addColorStop(0.5, "#ef4444"); or.addColorStop(1, "#ec4899");
+  x.strokeStyle = "#7c2d12"; dessiner(deja, or);
+  localStorage.setItem("cc_gratte", JSON.stringify(visites.map(cle)));
+  if (neufs.length) {   // les nouveaux pays se « grattent » sous vos yeux
+    for (let k = 1; k <= 24; k++) { await new Promise(r => setTimeout(r, 40)); x.globalAlpha = k / 24; dessiner(neufs, or); }
+    x.globalAlpha = 1; if (anciens.size) try { confettis(); } catch (e) {}
+  }
+  return visites.length;
+}
+function bilanAnnee(S, an) {
+  const L = S.photos.filter(p => new Date(p.date).getFullYear() === an);
+  const voy = S.voyages.filter(g => g.debut.getFullYear() === an);
+  const pays = new Set(L.map(p => { const l = lieuDe(p); return l && l.cc; }).filter(Boolean));
+  const parMois = Array(12).fill(0); L.forEach(p => parMois[new Date(p.date).getMonth()]++);
+  const mMax = parMois.indexOf(Math.max(...parMois)), villes = new Map(); L.forEach(p => { const l = lieuDe(p); if (l) villes.set(l.ville, (villes.get(l.ville) || 0) + 1); });
+  const top = [...villes].sort((a, b) => b[1] - a[1])[0];
+  return {an, L, voy, pays, parMois, mMax, top};
+}
+async function rendreMonde() {
+  const Z = $("#vue-monde"), S = statsJeu(); if (!Z || !S) return;
+  const ans = [...new Set(S.photos.map(p => new Date(p.date).getFullYear()))].sort((a, b) => b - a);
+  const B = badgesJeu(S), nOk = B.filter(b => b.ok).length;
+  Z.innerHTML = `<section class="bloc"><h2>🌍 Ma carte du monde à gratter</h2><p class="sub">Chaque pays où vous avez pris une photo se dévoile. Les nouveaux pays se grattent sous vos yeux !</p>
+    <canvas id="cv-gratter" width="1400" height="560"></canvas><p class="gratte-score"></p>
+    <div class="drapeaux">${S.pays.map(p => `<span title="${nf(p.n)} photos">${DRAPEAU(p.cc)} ${esc(p.nom)}</span>`).join("") || `<span class="sub">Aucune photo géolocalisée pour l'instant.</span>`}</div></section>
+    <section class="bloc"><h2>🏆 Mes badges <small>(${nOk} / ${B.length})</small></h2><div class="bdgs">${B.map(b => `<div class="bdg${b.ok ? " ok" : ""}"><span class="b-ic">${b.ic}</span><b>${b.nom}</b><small>${b.desc}</small>${b.ok ? "<i>Gagné ✓</i>" : `<div class="b-barre"><div style="width:${Math.round(100 * b.val / b.but)}%"></div></div><small>${nf(b.val)} / ${nf(b.but)}</small>`}</div>`).join("")}</div></section>
+    <section class="bloc"><h2>📅 Mon bilan de l'année</h2><div class="actions bilan-ans">${ans.slice(0, 6).map((a, i) => `<button class="btn${i ? "" : " prim"}" data-an="${a}">${a}</button>`).join("")}</div><div id="bilan"></div></section>`;
+  const montrerBilan = an => {
+    const b = bilanAnnee(S, an), MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."], mx = Math.max(1, ...b.parMois);
+    Z.querySelectorAll(".bilan-ans .btn").forEach(x => x.classList.toggle("prim", +x.dataset.an === an));
+    $("#bilan").innerHTML = `<div class="bilan-chiffres"><div><b>${nf(b.L.length)}</b><small>photos</small></div><div><b>${b.voy.length}</b><small>voyage${b.voy.length > 1 ? "s" : ""}</small></div><div><b>${b.pays.size}</b><small>pays</small></div>${b.top ? `<div><b>${esc(b.top[0])}</b><small>lieu le plus photographié</small></div>` : ""}</div>
+      <div class="bilan-mois">${b.parMois.map((n, i) => `<div title="${nf(n)} photos"><span style="height:${Math.round(100 * n / mx)}%"${i === b.mMax ? ' class="max"' : ""}></span><small>${MOIS[i]}</small></div>`).join("")}</div>
+      ${b.voy.length ? `<p>✈️ ${b.voy.map(g => esc(g.titre.replace(/^Voyage · /, ""))).join(" · ")}</p>` : ""}
+      ${b.L.filter(p => !p.video).length >= 5 ? `<div class="actions"><button class="btn prim film-annee">🎬 Mon année ${an} en film</button></div>` : ""}`;
+    const fb = $("#bilan .film-annee"); if (fb) fb.onclick = () => filmAlbum({titre: `Mon année ${an}`, photos: b.L.filter(pourAlbums), groupe: null, annee: an});
+  };
+  Z.querySelectorAll(".bilan-ans .btn").forEach(x => x.onclick = () => montrerBilan(+x.dataset.an));
+  if (ans.length) montrerBilan(ans[0]);
+  const n = await carteGratter($("#cv-gratter"), S);
+  Z.querySelector(".gratte-score").innerHTML = `<b>${S.pays.length} pays</b> visités · ${nf(S.villes)} villes · ${n ? `<b>${Math.max(1, Math.round(100 * S.pays.length / 195))} %</b> des pays du monde` : ""}`;
+  badgeGagne();
+}
+/* ================================================================ 🖨️ Livre prêt à imprimer (format réel, 300 dpi, fond perdu 3 mm) */
+const TAILLES_IMPR = {carre: [30, 30, "30 × 30 cm"], paysage: [29.7, 21, "A4 à l'italienne (29,7 × 21 cm)"], portrait: [21, 29.7, "A4 (21 × 29,7 cm)"]};
+function pdfImpression(jpegs, wPt, hPt, bPt) {
+  const enc = new TextEncoder(), parts = [], offs = []; let pos = 0;
+  const ajout = x => { const u = typeof x === "string" ? enc.encode(x) : x; parts.push(u); pos += u.length; };
+  const dims = u8 => { for (let i = 2; i < u8.length - 9;) { if (u8[i] !== 0xff) { i++; continue; } const m = u8[i + 1], L = (u8[i + 2] << 8) | u8[i + 3]; if (m >= 0xc0 && m <= 0xc3) return [(u8[i + 7] << 8) | u8[i + 8], (u8[i + 5] << 8) | u8[i + 6]]; i += 2 + L; } return [1000, 1000]; };
+  const n = jpegs.length, obj = k => { offs[k] = pos; ajout(`${k} 0 obj\n`); }, W = (wPt + 2 * bPt).toFixed(2), H = (hPt + 2 * bPt).toFixed(2);
+  ajout("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");
+  obj(1); ajout("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  obj(2); ajout(`<< /Type /Pages /Count ${n} /Kids [${jpegs.map((_, i) => `${3 + 3 * i} 0 R`).join(" ")}] >>\nendobj\n`);
+  jpegs.forEach((u8, i) => {
+    const P = 3 + 3 * i, [w, h] = dims(u8), cont = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    obj(P); ajout(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /BleedBox [0 0 ${W} ${H}] /TrimBox [${bPt.toFixed(2)} ${bPt.toFixed(2)} ${(wPt + bPt).toFixed(2)} ${(hPt + bPt).toFixed(2)}] /Resources << /XObject << /Im0 ${P + 1} 0 R >> >> /Contents ${P + 2} 0 R >>\nendobj\n`);
+    obj(P + 1); ajout(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${u8.length} >>\nstream\n`); ajout(u8); ajout("\nendstream\nendobj\n");
+    obj(P + 2); ajout(`<< /Length ${cont.length} >>\nstream\n${cont}\nendstream\nendobj\n`);
+  });
+  const nb = 3 + 3 * n, xref = pos;
+  ajout(`xref\n0 ${nb}\n0000000000 65535 f \n` + offs.slice(1, nb).map(o => String(o).padStart(10, "0") + " 00000 n \n").join(""));
+  ajout(`trailer\n<< /Size ${nb} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, {type: "application/pdf"});
+}
+async function pageAvecFondPerdu(pg, rat, a, Wpx, bpx) {
+  const page = await createImageBitmap(await dessinerPage(pg, rat, a, Wpx)), W = page.width, H = page.height;
+  const c = document.createElement("canvas"); c.width = W + 2 * bpx; c.height = H + 2 * bpx; const x = c.getContext("2d");
+  x.drawImage(page, bpx, bpx);
+  // le fond perdu prolonge les bords de la page (évite tout liseré blanc à la coupe)
+  x.drawImage(page, 0, 0, W, 1, bpx, 0, W, bpx); x.drawImage(page, 0, H - 1, W, 1, bpx, H + bpx, W, bpx);
+  x.drawImage(c, bpx, 0, 1, H + 2 * bpx, 0, 0, bpx, H + 2 * bpx); x.drawImage(c, W + bpx - 1, 0, 1, H + 2 * bpx, W + bpx, 0, bpx, H + 2 * bpx);
+  page.close();
+  return new Promise(ok => c.toBlob(ok, "image/jpeg", 0.92));
+}
+async function imprimerLivre(a, C, L, b) {
+  const [wc, hc, nomT] = TAILLES_IMPR[L.format] || TAILLES_IMPR.carre, rat = FORMATS[L.format][1];
+  const dpi = 300, cm = x => Math.round(x / 2.54 * dpi), Wpx = cm(wc), bpx = cm(0.3), pt = x => x / 2.54 * 72;
+  const legers = C.photos.filter(p => p.file && p.file._leger);
+  const t = b.textContent; b.disabled = true;
+  const echanges = [];
+  try {
+    if (legers.length && NATIF) {   // l'appli iPhone va chercher les originaux dans Photos, juste pour l'impression
+      let k = 0;
+      for (const p of legers) {
+        b.textContent = `Originaux depuis Photos… ${++k}/${legers.length}`;
+        try { const r = await natif("original", {id: p.file._natif}); const f = new File([await (await fetch("data:image/jpeg;base64," + r.b64)).blob()], p.file.name, {type: "image/jpeg"}); echanges.push([p, p.file]); p.file = f; } catch (e) {}
+      }
+    }
+    const jpegs = [];
+    for (let n = 0; n < C.pages.length; n++) {
+      b.textContent = `Préparation pour l'imprimeur… page ${n + 1}/${C.pages.length}`;
+      jpegs.push(new Uint8Array(await (await pageAvecFondPerdu(C.pages[n], rat, a, Wpx, bpx)).arrayBuffer()));
+    }
+    const pdf = pdfImpression(jpegs, pt(wc), pt(hc), pt(0.3)), nom = `Livre ${propre(titreLivre(a, L))} - ${nomT.split(" (")[0]} - impression.pdf`;
+    const reste = NATIF ? 0 : legers.length;
+    const ov = document.createElement("div"); ov.id = "film"; document.body.appendChild(ov);
+    ov.innerHTML = `<div class="film-boite impr"><h3>🖨️ Votre livre est prêt à imprimer</h3>
+      <p><b>${C.pages.length} pages</b> · format <b>${nomT}</b> · ${(pdf.size / 1e6).toFixed(0)} Mo<br><small>300 dpi, fond perdu de 3 mm : le format attendu par les imprimeurs.</small></p>
+      ${C.pages.length < 20 ? `<p class="avert">ℹ️ Beaucoup d'imprimeurs demandent <b>au moins 20 à 24 pages</b>. Ajoutez des photos (ou choisissez moins de photos par page avec « 🔀 Nouvelle disposition ») si le site le refuse.</p>` : ""}
+      ${reste ? `<p class="avert">⚠️ ${reste} photo${reste > 1 ? "s sont" : " est"} en version allégée : ${reste > 1 ? "elles seront" : "elle sera"} un peu moins nette${reste > 1 ? "s" : ""} sur papier. Remettez les originaux (bouton « ⬆️ Remettre les originaux ») puis recommencez pour une qualité parfaite.</p>` : ""}
+      <ol class="impr-etapes"><li><button class="btn prim impr-garder">📤 Enregistrer le fichier du livre</button></li>
+        <li>Ouvrez un site qui imprime des livres à partir d'un PDF, par exemple <a href="https://www.blurb.fr/" target="_blank" rel="noopener">Blurb</a> ou <a href="https://www.lulu.com/" target="_blank" rel="noopener">Lulu</a>.</li>
+        <li>Choisissez le format <b>${nomT}</b>, puis importez le fichier. Le site vous montre le prix avant de commander.</li></ol>
+      <div class="actions"><button class="btn impr-fermer">Fermer</button></div></div>`;
+    const fichier = new File([pdf], nom, {type: "application/pdf"});
+    ov.querySelector(".impr-garder").onclick = async () => {
+      if (!NATIF && navigator.canShare && navigator.canShare({files: [fichier]})) { try { await navigator.share({files: [fichier]}); return; } catch (e) { if (e.name === "AbortError") return; } }
+      if (NATIF) { try { await navigator.share({files: [fichier]}); return; } catch (e) {} }
+      telecharger(pdf, nom);
+    };
+    ov.querySelector(".impr-fermer").onclick = () => ov.remove();
+    window.LIVRE_IMPR = {taille: pdf.size, pages: C.pages.length, W: Wpx + 2 * bpx};
+  } catch (e) { avis("⚠️ Le livre n'a pas pu être préparé : " + (e.message || e)); }
+  finally { for (const [p, f] of echanges) p.file = f; b.textContent = t; b.disabled = false; }
+}
 </script>
 </body>
 </html>
