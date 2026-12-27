@@ -487,6 +487,11 @@ body:has(#visionneuse:not(.cache)) .bib-flottant,body:has(#visionneuse:not(.cach
 
 html.natif .masse-b, html.natif .installer-rac, html.natif .iphone-guide { display: none !important; }
 #visionneuse .lire-natif { font-size: 17px; }
+
+#film{position:fixed;inset:0;background:rgba(2,6,23,.88);z-index:60;display:flex;align-items:center;justify-content:center;padding:12px}
+#film .film-boite{background:#fff;border-radius:22px;padding:18px;max-width:440px;width:100%;max-height:96vh;overflow:auto;text-align:center}
+#film h3{margin:4px 0 8px}#film canvas,#film video{width:auto;max-width:100%;max-height:62vh;aspect-ratio:9/16;border-radius:14px;background:#000;display:block;margin:8px auto}
+#film .actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}#film .film-etat{color:#475569;margin:0}
 </style>
 </head>
 <body>
@@ -5268,7 +5273,7 @@ function rendreAlbums(albums) {
     art.className = "album"; art.id = a.id;
     art.innerHTML = `<div class="tete"><div><span class="badge"${COUL_TYPE[a.type] ? ` style="background:${COUL[COUL_TYPE[a.type]]};color:#fff"` : ""}>${esc(a.type)}</span>${badgeSaison(a)}<br><h3>${esc(a.titre)}</h3><p>${esc(a.description)}</p>
       <p class="meta">${a.favoris ? `${a.selection.length} photos marquées ❤️ (cliquez sur 🤍 sous une photo ou dans l'agrandissement)` : a.perso ? `${a.selection.length} photos choisies par vous · créé à partir de « ${esc(a.perso.source || "")} »` : `${a.selection.length} photos sélectionnées sur ${a.photos.length}`} · cliquez sur une photo pour l'agrandir</p></div>
-      <div class="actions"><button class="btn deplacer-alb" title="Une photo n'est pas dans le bon album ? Déplacez-la">🔀 Déplacer des photos</button>${a.groupe && a.groupe.type === "voyage" ? `<button class="btn prim fiche-v">🧭 Fiche voyage</button>` : ""}${a.groupe && a.photos.filter(p => p.lat == null || p.gpsManuel).length >= a.photos.length / 2 ? `<button class="btn lieu-m">📍 ${a.photos.some(p => p.gpsManuel) ? "Changer le lieu" : "Indiquer le lieu"}</button>` : ""}${BIB_ACTIVE && a.photos.some(p => p.file && p.file._leger) ? `<button class="btn orig-alb" title="Remplacer les copies allégées de cet album par les originaux">⬆️ Album en qualité d'origine</button>` : ""}${NATIF ? `<button class="btn alb-photos" title="Créer cet album dans l'app Photos de l'iPhone">📲 Créer dans Photos</button>` : ""}<button class="btn livre">📖 Livre photo</button><button class="btn diapo-b">▶ Diaporama</button><button class="btn site-b" title="Un fichier unique à envoyer : il s'ouvre sur n'importe quel téléphone ou ordinateur">🌐 Mini-site à partager</button><button class="btn prim tp-seul partage-alb" title="Envoyer cet album à un membre de votre famille ou à un proche, en un clic">📤 Partager</button><button class="btn iphone-alb" title="Choisir des photos de cet album (ou tout l'album) à supprimer de votre iPhone">📱 Supprimer de l'iPhone…</button>`
+      <div class="actions"><button class="btn deplacer-alb" title="Une photo n'est pas dans le bon album ? Déplacez-la">🔀 Déplacer des photos</button>${a.groupe && a.groupe.type === "voyage" ? `<button class="btn prim fiche-v">🧭 Fiche voyage</button>` : ""}${a.groupe && a.photos.filter(p => p.lat == null || p.gpsManuel).length >= a.photos.length / 2 ? `<button class="btn lieu-m">📍 ${a.photos.some(p => p.gpsManuel) ? "Changer le lieu" : "Indiquer le lieu"}</button>` : ""}${BIB_ACTIVE && a.photos.some(p => p.file && p.file._leger) ? `<button class="btn orig-alb" title="Remplacer les copies allégées de cet album par les originaux">⬆️ Album en qualité d'origine</button>` : ""}${NATIF ? `<button class="btn alb-photos" title="Créer cet album dans l'app Photos de l'iPhone">📲 Créer dans Photos</button>` : ""}${a.photos.filter(p => !p.video).length >= 5 ? `<button class="btn prim film-b" title="Un petit film du ${a.groupe && a.groupe.type === "voyage" ? "voyage" : "moment"}, avec la carte du trajet et de la musique, à envoyer en un toucher">🎬 Film ${a.groupe && a.groupe.type === "voyage" ? "du voyage" : "souvenir"}</button>` : ""}<button class="btn livre">📖 Livre photo</button><button class="btn diapo-b">▶ Diaporama</button><button class="btn site-b" title="Un fichier unique à envoyer : il s'ouvre sur n'importe quel téléphone ou ordinateur">🌐 Mini-site à partager</button><button class="btn prim tp-seul partage-alb" title="Envoyer cet album à un membre de votre famille ou à un proche, en un clic">📤 Partager</button><button class="btn iphone-alb" title="Choisir des photos de cet album (ou tout l'album) à supprimer de votre iPhone">📱 Supprimer de l'iPhone…</button>`
       + (a.groupe && (a.groupe.type === "voyage" || a.groupe.type === "evenement") ? `<button class="btn couper-b">✂️ Couper / fusionner</button>` : "")
       + (a.favoris ? "" : `<button class="btn prim creer-alb">${a.perso ? "✏️ Modifier mon album" : "⭐ Créer mon album"}</button>`)
       + (a.perso && !a.favoris ? `<button class="btn suppr-alb">🗑️ Supprimer</button>` : "") + `<button class="btn zip-sel">⬇ Les ${a.selection.length} ${a.perso ? "photos" : "meilleures"} (ZIP)</button>`
@@ -6611,6 +6616,242 @@ if (NATIF) (() => {
     navigator.canShare = () => true;
   }
 })();
+/* ================================================================ 🎬 Le « Clap » : film automatique d'un voyage ou d'un événement */
+const FILM_W = 720, FILM_H = 1280;
+function filmChoisir(a, n) {
+  const ok = a.photos.filter(p => !p.video && !p.floue && !p.capture && p.file).sort((x, y) => x.date - y.date);
+  if (ok.length <= n) return ok;
+  const res = [];
+  for (let i = 0; i < n; i++) {
+    const seg = ok.slice(Math.floor(i * ok.length / n), Math.floor((i + 1) * ok.length / n));
+    seg.sort((x, y) => (FAVORIS.has(idPhoto(y)) - FAVORIS.has(idPhoto(x))) || ((y.nettete || 0) - (x.nettete || 0)));
+    res.push(seg[0]);
+  }
+  return res;
+}
+// musique originale, composée par l'appli (aucun droit d'auteur) : accords doux, basse, arpège, petite batterie
+function filmMusique(ac, dest, duree, humeur) {
+  const bpm = humeur === 1 ? 112 : 96, b = 60 / bpm, t0 = ac.currentTime + 0.15;
+  const GRILLES = [[[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], [[48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60]], [[50, 53, 57], [55, 59, 62], [48, 52, 55], [57, 61, 64]]];
+  const G = GRILLES[humeur % GRILLES.length], fq = m => 440 * Math.pow(2, (m - 69) / 12);
+  const m = ac.createGain(); m.connect(dest);
+  m.gain.setValueAtTime(0, t0); m.gain.linearRampToValueAtTime(0.9, t0 + 1.2); m.gain.setValueAtTime(0.9, Math.max(t0 + 1.3, t0 + duree - 3)); m.gain.linearRampToValueAtTime(0, t0 + duree);
+  const note = (type, f, t, d, v, att = 0.01) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(0.0008, t + d); o.connect(g); g.connect(m); o.start(t); o.stop(t + d + 0.05); };
+  const bruit = ac.createBuffer(1, ac.sampleRate * 0.2, ac.sampleRate), bd = bruit.getChannelData(0); for (let i = 0; i < bd.length; i++) bd[i] = Math.random() * 2 - 1;
+  for (let bar = 0; bar * 4 * b < duree; bar++) {
+    const c = G[bar % 4], tb = t0 + bar * 4 * b;
+    for (const n of c) note("triangle", fq(n), tb, 4 * b, 0.035, 0.5);
+    for (let k = 0; k < 4; k++) note("sine", fq(c[0] - 12), tb + k * b, b * 0.9, 0.12);
+    for (let k = 0; k < 8; k++) note(humeur === 2 ? "triangle" : "sine", fq(c[k % 3] + 12 + (k % 4 === 3 ? 12 : 0)), tb + k * b / 2, 0.35, 0.05);
+    if (bar > 0) for (let k = 0; k < 4; k++) {
+      const t = tb + k * b;
+      if (k % 2 === 0) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); g.connect(m); o.start(t); o.stop(t + 0.2); }
+      for (const tt of [t, t + b / 2]) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = bruit; f.type = "highpass"; f.frequency.value = 7000; g.gain.setValueAtTime(0.04, tt); g.gain.exponentialRampToValueAtTime(0.001, tt + 0.05); s.connect(f); f.connect(g); g.connect(m); s.start(tt); s.stop(tt + 0.06); }
+    }
+  }
+  return t0;
+}
+function filmFlou(src) {   // fond flou (petite image agrandie : marche partout, même sans filtre canvas)
+  const p = document.createElement("canvas"); p.width = 27; p.height = 48;
+  const x = p.getContext("2d"), w = src.width, h = src.height, r = Math.max(27 / w, 48 / h);
+  x.drawImage(src, (27 - w * r) / 2, (48 - h * r) / 2, w * r, h * r);
+  return p;
+}
+async function filmCarte(points) {
+  const monde = await chargerMonde(), W = FILM_W, H = 760;
+  const la0 = Math.min(...points.map(p => p.lat)), la1 = Math.max(...points.map(p => p.lat)), lo0 = Math.min(...points.map(p => p.lon)), lo1 = Math.max(...points.map(p => p.lon));
+  const k = Math.cos(rad((la0 + la1) / 2));
+  let dLo = Math.max(lo1 - lo0, 3), dLa = Math.max(la1 - la0, 2);
+  if (dLo * k / dLa > W / H) dLa = dLo * k * H / W; else dLo = dLa * W / H / k;
+  dLo *= 1.6; dLa *= 1.6;
+  const cLo = (lo0 + lo1) / 2, cLa = (la0 + la1) / 2;
+  const px = lo => (lo - (cLo - dLo / 2)) / dLo * W, py = la => ((cLa + dLa / 2) - la) / dLa * H;
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+  const mer = x.createLinearGradient(0, 0, 0, H); mer.addColorStop(0, "#9fd3f5"); mer.addColorStop(1, "#5aa9e6"); x.fillStyle = mer; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#f6efdf"; x.strokeStyle = "#b9ad90"; x.lineWidth = 1.2;
+  for (const f of monde.features) {
+    const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    for (const poly of polys) { x.beginPath(); for (const ring of poly) ring.forEach(([lo, la], i) => i ? x.lineTo(px(lo), py(la)) : x.moveTo(px(lo), py(la))); x.fill("evenodd"); x.stroke(); }
+  }
+  return {c, pts: points.map(p => ({...p, x: px(p.lon), y: py(p.lat)}))};
+}
+function filmTexte(x, t, X, Y, taille, coul = "#fff", poids = 800, align = "center", ombre = true) {
+  x.font = `${poids} ${taille}px -apple-system, "Segoe UI", system-ui, sans-serif`; x.textAlign = align; x.textBaseline = "middle";
+  if (ombre) { x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = taille / 4; x.shadowOffsetY = taille / 14; }
+  x.fillStyle = coul; x.fillText(t, X, Y); x.shadowColor = "transparent"; x.shadowBlur = 0; x.shadowOffsetY = 0;
+}
+function filmClap(x, cx, cy, s, ouvert) {   // le clap de cinéma
+  x.save(); x.translate(cx, cy); x.scale(s, s);
+  x.fillStyle = "#1e1b4b"; x.fillRect(-100, -40, 200, 120); x.fillStyle = "#fff"; x.font = "700 22px system-ui"; x.textAlign = "center"; x.fillText("CLIC&CLAP", 0, 25);
+  x.save(); x.translate(-100, -40); x.rotate(-ouvert * 0.5);
+  x.fillStyle = "#1e1b4b"; x.fillRect(0, -32, 200, 32);
+  x.fillStyle = "#fff"; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(12 + i * 40, -32); x.lineTo(32 + i * 40, -32); x.lineTo(20 + i * 40, 0); x.lineTo(0 + i * 40, 0); x.fill(); }
+  x.restore(); x.restore();
+}
+function filmLignes(x, t, taille, poids, max) {   // titre ajusté : plus petit et sur 2 lignes si besoin
+  const police = z => `${poids} ${z}px -apple-system, "Segoe UI", system-ui, sans-serif`;
+  let un = null; for (let z = taille; z >= 30; z -= 2) { x.font = police(z); if (x.measureText(t).width <= max) { un = {z, L: [t]}; break; } }
+  if (un && un.z >= taille - 10) return un;
+  const mots = t.split(" "); let best = un;
+  for (let k = 1; k < mots.length; k++) { const L = [mots.slice(0, k).join(" "), mots.slice(k).join(" ")]; for (let z = taille; z >= 28; z -= 2) { x.font = police(z); if (Math.max(...L.map(l => x.measureText(l).width)) <= max) { if (!best || z > best.z + (best.L.length === 1 ? 8 : 0)) best = {z, L}; break; } } }
+  return best || {z: 28, L: [t.slice(0, 40) + "…"]};
+}
+const filmEase = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
+
+async function filmAlbum(a, humeur = Math.floor(Math.random() * 3)) {
+  const ov = document.createElement("div"); ov.id = "film"; document.body.appendChild(ov);
+  ov.innerHTML = `<div class="film-boite"><h3>🎬 Tournage de votre film…</h3><p class="film-etat">Préparation des photos…</p><canvas width="${FILM_W}" height="${FILM_H}"></canvas><div class="actions"><button class="btn film-annuler">Annuler</button></div></div>`;
+  let annule = false; ov.querySelector(".film-annuler").onclick = () => { annule = true; ov.remove(); };
+  const etat = ov.querySelector(".film-etat"), cv = ov.querySelector("canvas"), x = cv.getContext("2d");
+  const AC = window.AudioContext || window.webkitAudioContext, ac = AC ? new AC() : null;   // créé pendant le clic (obligatoire sur iPhone)
+  try {
+    if (!window.MediaRecorder || !cv.captureStream) throw new Error("Cet appareil ne sait pas encore enregistrer de vidéo depuis l'appli. Mettez à jour iOS, ou essayez sur ordinateur.");
+    const photos = filmChoisir(a, 18);
+    if (photos.length < 3) throw new Error("Il faut au moins 3 photos nettes pour faire un film.");
+    const imgs = [];
+    for (const [i, p] of photos.entries()) {
+      if (annule) return;
+      try { const bm = await decoder(p.file, 1280); imgs.push({p, bm, flou: filmFlou(bm)}); } catch (e) {}
+      etat.textContent = `Préparation des photos… ${i + 1} / ${photos.length}`;
+    }
+    const vids = [];
+    if (ETAT.videos) for (const v of ETAT.videos.filter(v => a.groupe && v.groupe === a.groupe && !v.live && v.file && !v.file._leger && (v.duree || 0) >= 3).slice(0, 3)) {
+      try { const el = document.createElement("video"); el.muted = true; el.playsInline = true; el.src = URL.createObjectURL(v.file); await new Promise((ok, ko) => { el.onloadeddata = ok; el.onerror = ko; setTimeout(ko, 6000); }); vids.push({p: v, el}); } catch (e) {}
+    }
+    const lieux = lieuxCarte(a.photos).sort((u, w) => Math.min(...u.photos.map(q => q.date)) - Math.min(...w.photos.map(q => q.date)));
+    const carte = lieux.length >= 2 ? await filmCarte(lieux.slice(0, 12).map(l => ({lat: l.lat, lon: l.lon, nom: l.nom}))) : null;
+    // le scénario
+    const plans = [{type: "titre", d: 3.4}];
+    if (carte) plans.push({type: "carte", d: 5});
+    const suite = imgs.map(im => ({type: "photo", d: 2.6, im}));
+    vids.forEach((v, i) => suite.splice(Math.min(suite.length, Math.round((i + 1) * suite.length / (vids.length + 1)) + i), 0, {type: "video", d: 3.2, v}));
+    plans.push(...suite, {type: "fin", d: 4});
+    let t = 0; for (const pl of plans) { pl.t0 = t; t += pl.d; }
+    const total = t;
+    const debut = Math.min(...a.photos.map(p => +p.date)), fin = Math.max(...a.photos.map(p => +p.date));
+    const jours = Math.max(1, Math.round((new Date(fin).setHours(0, 0, 0, 0) - new Date(debut).setHours(0, 0, 0, 0)) / 864e5) + 1);
+    const pays = new Set(lieux.map(l => l.pays).filter(Boolean));
+    const titre = a.titre || "Nos souvenirs";
+    const dates = (() => { const d1 = new Date(debut), d2 = new Date(fin); return jours === 1 ? d1.toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"}) : `${d1.toLocaleDateString("fr-FR", {day: "numeric", month: "long"})} → ${d2.toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"})}`; })();
+    const jourDe = p => Math.round((new Date(p.date).setHours(0, 0, 0, 0) - new Date(debut).setHours(0, 0, 0, 0)) / 864e5) + 1;
+    const fond = x.createLinearGradient(0, 0, 0, FILM_H); fond.addColorStop(0, "#bae6fd"); fond.addColorStop(0.55, "#60a5fa"); fond.addColorStop(1, "#2563eb");
+
+    const dessinerImage = (src, flou, tl, d, i, alpha) => {
+      x.globalAlpha = alpha;
+      x.imageSmoothingEnabled = true; x.drawImage(flou, 0, 0, FILM_W, FILM_H); x.fillStyle = "rgba(15,23,42,.35)"; x.fillRect(0, 0, FILM_W, FILM_H);
+      const w = src.videoWidth || src.width, h = src.videoHeight || src.height, z = 1.04 + 0.1 * (tl / d), dir = i % 2 ? 1 : -1;
+      const r = Math.min((FILM_W - 70) / w, (FILM_H - 300) / h) * z, W = w * r, H = h * r;
+      x.save(); x.translate(FILM_W / 2 + dir * 14 * (tl / d - 0.5), FILM_H / 2 - 30); x.rotate(dir * 0.012 * (1 - tl / d));
+      x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 30; x.shadowOffsetY = 12;
+      x.fillStyle = "#fff"; x.fillRect(-W / 2 - 14, -H / 2 - 14, W + 28, H + 70); x.shadowColor = "transparent";
+      x.drawImage(src, -W / 2, -H / 2, W, H); x.restore(); x.globalAlpha = 1;
+      return H;
+    };
+    const etiquette = (txt, alpha) => {
+      x.globalAlpha = alpha; const z = filmLignes(x, txt, 34, 800, FILM_W - 140).z; x.font = `800 ${z}px -apple-system, system-ui, sans-serif`; const w = x.measureText(txt).width + 60;
+      x.save(); x.translate(FILM_W / 2, FILM_H - 120); x.rotate(-0.02);
+      x.fillStyle = "#fde047"; x.strokeStyle = "#1e1b4b"; x.lineWidth = 5; x.beginPath(); x.roundRect(-w / 2, -34, w, 68, 14); x.fill(); x.stroke();
+      x.fillStyle = "#1e1b4b"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(txt, 0, 2); x.restore(); x.globalAlpha = 1;
+    };
+    const legende = p => { const l = lieuDe(p); return `Jour ${jourDe(p)}${l ? " · " + l.ville : ""}`; };
+    function plan(pl, tl, alpha) {
+      if (pl.type === "titre") {
+        const im = imgs[0];
+        x.drawImage(im.flou, 0, 0, FILM_W, FILM_H); x.globalAlpha = 0.9; const z = 1.1 + 0.05 * tl / pl.d, w = im.bm.width, h = im.bm.height, r = Math.max(FILM_W / w, FILM_H / h) * z;
+        x.drawImage(im.bm, (FILM_W - w * r) / 2, (FILM_H - h * r) / 2, w * r, h * r); x.globalAlpha = 1;
+        x.fillStyle = "rgba(15,23,42,.45)"; x.fillRect(0, 0, FILM_W, FILM_H);
+        filmClap(x, FILM_W / 2, 430, 1.4 * (0.6 + 0.4 * filmEase(tl / 0.5)), tl < 0.7 ? 1 - filmEase((tl - 0.45) / 0.25) * 0 - (tl > 0.45 ? filmEase((tl - 0.45) / 0.25) : 0) : 0);
+        const ap = filmEase((tl - 0.8) / 0.6);
+        x.globalAlpha = ap;
+        const parts = titre.split(" · "), kick = parts.length > 1 && parts[0].length <= 14 ? parts[0].toUpperCase() : "";
+        const principal = (kick ? parts.slice(1) : parts).filter((q, k, L) => !(L.length > 1 && /\b(19|20)\d\d$/.test(q))).join(" · ") || titre;
+        if (kick) filmTexte(x, kick, FILM_W / 2, 630 + 20 * (1 - ap), 28, "#fde047", 800);
+        const T = filmLignes(x, principal, 64, 800, FILM_W - 70);
+        T.L.forEach((l, k) => filmTexte(x, l, FILM_W / 2, 700 + k * T.z * 1.15 + 20 * (1 - ap), T.z));
+        filmTexte(x, dates, FILM_W / 2, 700 + T.L.length * T.z * 1.15 + 40 + 20 * (1 - ap), 32, "#e0f2fe", 600); x.globalAlpha = 1;
+      } else if (pl.type === "carte") {
+        x.fillStyle = fond; x.fillRect(0, 0, FILM_W, FILM_H);
+        filmTexte(x, "Le trajet", FILM_W / 2, 150, 54);
+        const Y0 = 260; x.drawImage(carte.c, 0, Y0);
+        const P = carte.pts, av = filmEase(tl / (pl.d - 1)) * (P.length - 1), n = Math.floor(av), f = av - n;
+        x.strokeStyle = "#ef4444"; x.lineWidth = 7; x.setLineDash([16, 12]); x.lineCap = "round"; x.beginPath();
+        x.moveTo(P[0].x, Y0 + P[0].y); for (let i = 1; i <= n; i++) x.lineTo(P[i].x, Y0 + P[i].y);
+        let ax = P[0].x, ay = P[0].y, ang = 0;
+        if (n < P.length - 1) { ax = P[n].x + (P[n + 1].x - P[n].x) * f; ay = P[n].y + (P[n + 1].y - P[n].y) * f; ang = Math.atan2(P[n + 1].y - P[n].y, P[n + 1].x - P[n].x); x.lineTo(ax, Y0 + ay); }
+        else { ax = P[P.length - 1].x; ay = P[P.length - 1].y; ang = P.length > 1 ? Math.atan2(P[P.length - 1].y - P[P.length - 2].y, P[P.length - 1].x - P[P.length - 2].x) : 0; }
+        x.stroke(); x.setLineDash([]);
+        P.forEach((q, i) => { if (i > av + 0.01) return; x.fillStyle = "#fff"; x.strokeStyle = "#1e1b4b"; x.lineWidth = 4; x.beginPath(); x.arc(q.x, Y0 + q.y, 11, 0, 7); x.fill(); x.stroke();
+          if (P.length <= 7 || i === 0 || i === P.length - 1) filmTexte(x, q.nom, q.x, Y0 + q.y - 30, 26, "#1e1b4b", 800, "center", false); });
+        x.save(); x.translate(ax, Y0 + ay); x.rotate(ang); x.font = "52px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.rotate(Math.PI / 4); x.fillText("✈️", 0, 0); x.restore();
+        filmTexte(x, `${lieux.length} étapes${pays.size > 1 ? ` · ${pays.size} pays` : ""}`, FILM_W / 2, Y0 + 760 + 90, 38);
+      } else if (pl.type === "photo") {
+        const i = plans.indexOf(pl);
+        dessinerImage(pl.im.bm, pl.im.flou, tl, pl.d, i, alpha);
+        const prec = plans[i - 1], lg = legende(pl.im.p);
+        const nouveauJour = !(prec && (prec.type === "photo" || prec.type === "video")) || legende(prec.type === "photo" ? prec.im.p : prec.v.p) !== lg;
+        if (nouveauJour) etiquette(lg, alpha * filmEase(tl / 0.4) * (1 - filmEase((tl - pl.d + 0.4) / 0.4)));
+      } else if (pl.type === "video") {
+        const el = pl.v.el; if (el.paused && tl < pl.d - 0.3) { el.currentTime = Math.min(1, (pl.v.p.duree || 3) / 4); el.play().catch(() => {}); }
+        if (tl >= pl.d - 0.3) el.pause();
+        if (!pl.v.flou) { const c = document.createElement("canvas"); c.width = 27; c.height = 48; c.getContext("2d").drawImage(el, 0, 0, 27, 48); pl.v.flou = c; }
+        dessinerImage(el, pl.v.flou, tl, pl.d, plans.indexOf(pl), alpha);
+        x.globalAlpha = alpha; filmTexte(x, "▶ " + legende(pl.v.p), FILM_W / 2, FILM_H - 120, 32); x.globalAlpha = 1;
+      } else if (pl.type === "fin") {
+        x.fillStyle = fond; x.fillRect(0, 0, FILM_W, FILM_H);
+        const L = [`${jours} jour${jours > 1 ? "s" : ""}`, lieux.length ? `${lieux.length} lieu${lieux.length > 1 ? "x" : ""}${pays.size > 1 ? ` · ${pays.size} pays` : ""}` : null, `${a.photos.length} photos`].filter(Boolean);
+        L.forEach((s, k) => { const ap = filmEase((tl - 0.3 - k * 0.35) / 0.5); x.globalAlpha = ap; filmTexte(x, s, FILM_W / 2, 470 + k * 110 + 30 * (1 - ap), 64); });
+        x.globalAlpha = filmEase((tl - 1.6) / 0.6); filmClap(x, FILM_W / 2, 950, 0.8, 0); filmTexte(x, "Fait avec Clic&Clap", FILM_W / 2, 1090, 30, "#e0f2fe", 600);
+        x.globalAlpha = 1; const noir = filmEase((tl - pl.d + 0.8) / 0.8); if (noir > 0) { x.fillStyle = `rgba(0,0,0,${noir})`; x.fillRect(0, 0, FILM_W, FILM_H); }
+      }
+    }
+    function image(t) {
+      x.clearRect(0, 0, FILM_W, FILM_H);
+      const i = plans.findIndex(pl => t >= pl.t0 && t < pl.t0 + pl.d), pl = plans[i < 0 ? plans.length - 1 : i], tl = t - pl.t0;
+      const fondu = 0.5, prec = plans[i - 1];
+      if (prec && tl < fondu && pl.type !== "fin") { plan(prec, prec.d + tl, 1); plan(pl, tl, filmEase(tl / fondu)); }
+      else plan(pl, tl, 1);
+    }
+    image(0);
+    // enregistrement
+    const flux = cv.captureStream(30);
+    if (ac) { const dest = ac.createMediaStreamDestination(); await ac.resume(); const sortie = ac.createGain(); sortie.connect(dest); sortie.connect(ac.destination); filmMusique(ac, sortie, total, humeur); dest.stream.getAudioTracks().forEach(tr => flux.addTrack(tr)); }
+    const type = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+    const rec = new MediaRecorder(flux, type ? {mimeType: type, videoBitsPerSecond: 5e6} : {videoBitsPerSecond: 5e6}), morceaux = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) morceaux.push(e.data); };
+    const fini = new Promise(ok => rec.onstop = ok);
+    rec.start(1000);
+    const t0 = performance.now();
+    etat.textContent = "🎬 Ça tourne ! Gardez l'écran allumé.";
+    await new Promise(ok => { const boucle = () => { if (annule) return ok(); const t = (performance.now() - t0) / 1000; image(Math.min(t, total - 0.001)); etat.textContent = `🎬 Ça tourne ! ${Math.floor(t)} s / ${Math.ceil(total)} s — gardez l'écran allumé`; if (t >= total) ok(); else requestAnimationFrame(boucle); }; requestAnimationFrame(boucle); });
+    rec.stop(); await fini; if (ac) ac.close();
+    vids.forEach(v => URL.revokeObjectURL(v.el.src));
+    if (annule) return;
+    const mime = (rec.mimeType || type || "video/webm").split(";")[0], ext = mime.includes("mp4") ? "mp4" : "webm";
+    const blob = new Blob(morceaux, {type: mime}), url = URL.createObjectURL(blob), nom = `Film - ${titre.replace(/[\\/:*?"<>|]/g, "")}.${ext}`;
+    const fichier = new File([blob], nom, {type: mime});
+    ov.querySelector(".film-boite").innerHTML = `<h3>🎬 Votre film est prêt !</h3><video controls playsinline src="${url}"></video>
+      <div class="actions"><button class="btn prim film-partager">📤 Partager / Enregistrer</button><button class="btn film-refaire">🎵 Refaire avec une autre musique</button><button class="btn film-fermer">Fermer</button></div>
+      <p class="sub">${Math.round(total)} secondes · ${(blob.size / 1e6).toFixed(1).replace(".", ",")} Mo. Pour l'envoyer sur WhatsApp, Instagram ou par message, touchez « Partager ».</p>`;
+    window.FILM_DERNIER = {blob, total, mime};
+    confettis();
+    const telecharger = () => { const l = document.createElement("a"); l.href = url; l.download = nom; document.body.appendChild(l); l.click(); l.remove(); };
+    ov.querySelector(".film-partager").onclick = async () => {
+      if (!NATIF && navigator.canShare && navigator.canShare({files: [fichier]})) { try { await navigator.share({files: [fichier], title: titre}); return; } catch (e) { if (e.name === "AbortError") return; } }
+      telecharger();
+    };
+    ov.querySelector(".film-refaire").onclick = () => { URL.revokeObjectURL(url); ov.remove(); filmAlbum(a, (humeur + 1) % 3); };
+    ov.querySelector(".film-fermer").onclick = () => { URL.revokeObjectURL(url); ov.remove(); };
+  } catch (e) {
+    if (ac) try { ac.close(); } catch (e2) {}
+    ov.querySelector(".film-boite").innerHTML = `<h3>🎬 Film</h3><p>⚠️ ${esc(e.message || String(e))}</p><div class="actions"><button class="btn film-fermer">Fermer</button></div>`;
+    ov.querySelector(".film-fermer").onclick = () => ov.remove();
+  }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest(".film-b"); if (!b) return;
+  const art = b.closest(".album"), a = ETAT && ETAT.vue && ETAT.vue.albums.find(x => x.id === art.id);
+  if (a) filmAlbum(a);
+});
 </script>
 </body>
 </html>
