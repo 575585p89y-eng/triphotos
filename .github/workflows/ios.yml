@@ -56,13 +56,16 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath build/ClicClap.xcarchive archive \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE_SPECIFIER="$NOM" CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -n 80
-          # 4. envoi sur TestFlight
-          sed -i '' "s/__TEAM__/$TEAM_ID/; s/__PROFIL__/$NOM/" ExportOptions.plist
-          xcodebuild -exportArchive -archivePath build/ClicClap.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath build/export \
-            -allowProvisioningUpdates -authenticationKeyPath $HOME/cles/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID | tail -n 80
+          # 4. fichier .ipa, puis envoi sur TestFlight avec l'outil d'Apple
+          sed -i '' "s/__TEAM__/$TEAM_ID/; s/__PROFIL__/$NOM/; s#<string>upload</string>#<string>export</string>#" ExportOptions.plist
+          xcodebuild -exportArchive -archivePath build/ClicClap.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath build/export | tail -n 40 \
+            || { cat /var/folders/*/*/T/*.xcdistributionlogs/*.log 2>/dev/null | tail -n 80; exit 1; }
+          mkdir -p ~/.appstoreconnect/private_keys && cp ~/cles/AuthKey_$ASC_KEY_ID.p8 ~/.appstoreconnect/private_keys/
+          ls -la build/export
+          xcrun altool --upload-app -f build/export/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --output-format normal
       - name: Nettoyage (certificat temporaire révoqué, clé effacée)
         if: always() && env.ASC_KEY_P8 != ''
         working-directory: ios
         run: |
           python3 signature.py nettoyer || true
-          rm -rf ~/cles build/dist.* "$RUNNER_TEMP/ci.keychain-db"
+          rm -rf ~/cles ~/.appstoreconnect build/dist.* "$RUNNER_TEMP/ci.keychain-db"
