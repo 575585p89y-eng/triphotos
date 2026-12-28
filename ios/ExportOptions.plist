@@ -6,7 +6,7 @@
 	<key>destination</key><string>upload</string>
 	<key>signingStyle</key><string>manual</string>
 	<key>signingCertificate</key><string>Apple Distribution</string>
-	<key>provisioningProfiles</key><dict><key>fr.clicetclap.app</key><string>__PROFIL__</string></dict>
+	<key>provisioningProfiles</key><dict><key>ClicandClap</key><string>__PROFIL__</string></dict>
 	<key>teamID</key><string>__TEAM__</string>
 	<key>uploadSymbols</key><true/>
 	<key>manageAppVersionAndBuildNumber</key><false/>

@@ -1,3 +1,4 @@
 ClicClap.xcodeproj/
 build/
 ClicClap/Resources/index.html
+__pycache__/

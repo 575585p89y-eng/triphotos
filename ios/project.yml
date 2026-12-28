@@ -22,7 +22,7 @@ targets:
       - path: ClicClap
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: fr.clicetclap.app
+        PRODUCT_BUNDLE_IDENTIFIER: ClicandClap
         PRODUCT_NAME: ClicClap
         INFOPLIST_FILE: ClicClap/Info.plist
         CODE_SIGN_ENTITLEMENTS: ClicClap/ClicClap.entitlements

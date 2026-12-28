@@ -6,7 +6,7 @@ nettoyer : supprime ce profil et révoque ce certificat (l'appli déjà envoyée
 import base64, json, os, subprocess, sys, time, urllib.request, urllib.error
 
 KID, ISS, P8 = os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"], os.path.expanduser(f"~/cles/AuthKey_{os.environ['ASC_KEY_ID']}.p8")
-BUNDLE = "fr.clicetclap.app"
+BUNDLE = "ClicandClap"
 os.makedirs("build", exist_ok=True)
 
 def b64u(b): return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
