@@ -56,6 +56,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if e.domain == NSURLErrorDomain && e.code != NSURLErrorCancelled { chargerSecours() }
     }
 
+    // Mémoire pleine pendant un gros rangement : l'iPhone ferme la page ; on la rouvre (ce qui est rangé est gardé)
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        UIApplication.shared.isIdleTimerDisabled = false
+        if secoursCharge { secoursCharge = false; chargerSecours() } else { webView.load(URLRequest(url: Self.site)) }
+    }
+
     // ----------------------------------------------------------------- pont JavaScript → iPhone
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage,

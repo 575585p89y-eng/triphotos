@@ -1437,7 +1437,7 @@ async function bibCopie(f, leger) {
       else {
         const im = await decoder(f, 1600), r = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement("canvas");
         c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); im.close && im.close();
-        blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.82));
+        blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.82)); c.width = c.height = 0;
         if (!blob) throw new Error("conversion");
       }
     } catch (e) { blob = f; type = f.type || type; estLeger = false; }   // format non convertible : on garde l'original
@@ -1458,20 +1458,20 @@ async function bibGarder(fichiers) {
   }
   BIB_MODE = mode;
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
-  BIB_EN_COURS = true;
+  BIB_EN_COURS = true; garderEveil(true); marquerImport(fichiers.length);
   const suivi = tpSuivi(`📱 Mise en mémoire de ${fichiers.length} ${fichiers.length > 1 ? "éléments" : "élément"} sur cet appareil — laissez l'appli ouverte`, fichiers.length);
-  let fait = 0, k = 0, erreur = null;
+  let fait = 0, k = 0, erreur = null, rates = 0;
   await Promise.all([0, 1].map(async () => {
     while (k < fichiers.length && !erreur) {
       const f = fichiers[k++];
-      try { const r = await bibCopie(f, mode === "leger"); await bibTx("readwrite", st => st.put(r, r.k)); BIB_CLES.add(r.k); if (r.leger) BIB_LEGERS.add(r.k); else BIB_LEGERS.delete(r.k); BIB_TAILLE += r.blob.size || 0; }
-      catch (e) { erreur = e; }
+      try { const r = await avecDelai(bibCopie(f, mode === "leger"), 60000); await bibTx("readwrite", st => st.put(r, r.k)); BIB_CLES.add(r.k); if (r.leger) BIB_LEGERS.add(r.k); else BIB_LEGERS.delete(r.k); BIB_TAILLE += r.blob.size || 0; }
+      catch (e) { if (/quota/i.test((e.name || "") + e.message)) erreur = e; else rates++; }
       suivi.avance(++fait); suivi.octets(fait, fichiers.length);
     }
   }));
-  BIB_EN_COURS = false;
+  BIB_EN_COURS = false; garderEveil(false); marquerImport(0);
   if (erreur) suivi.fin(/quota/i.test(erreur.name + erreur.message) ? "⚠️ Plus assez de place sur l'appareil : une partie des photos n'a pas pu être gardée. Libérez de l'espace, puis rouvrez Clic&Clap et ajoutez-les à nouveau." : "⚠️ Une partie des photos n'a pas pu être gardée : " + erreur.message, true);
-  else suivi.fin(`✅ ${BIB_CLES.size.toLocaleString("fr-FR")} photos et vidéos gardées sur cet appareil : la prochaine fois, elles seront là sans rien choisir.`);
+  else suivi.fin(`✅ ${BIB_CLES.size.toLocaleString("fr-FR")} photos et vidéos gardées sur cet appareil : la prochaine fois, elles seront là sans rien choisir.` + (rates ? ` ${rates} n'ont pas pu être gardées : rechoisissez-les plus tard, seules les manquantes seront refaites.` : ""));
   majEtatSauvegarde();
 }
 async function bibEffacer() {
@@ -5538,7 +5538,7 @@ function brancherReste(tout, res, albums) {
 
 let RACINE = null;   // dossier choisi (Chrome / Edge) : permet de déplacer les fichiers
 
-async function analyser(fichiers) {
+async function analyser0(fichiers) {
   fichiers = fichiers.filter(f => EXT.test(f.name) && !f.name.startsWith(".")
     && !(f.webkitRelativePath || "").split("/").slice(0, -1).some(ignorerDossier));
   const fichiersVideo = fichiers.filter(f => EXT_VIDEO.test(f.name));
@@ -5556,7 +5556,8 @@ async function analyser(fichiers) {
     await Promise.all(Array.from({length: n}, async () => {
       while (idx < liste.length) {
         const i = idx++;
-        await fn(liste[i], i);
+        try { await avecDelai(Promise.resolve().then(() => fn(liste[i], i)), 60000); }
+        catch (e) { console.warn("Élément ignoré", liste[i] && (liste[i].name || liste[i].chemin), e && e.message); }
         if (++fait % 25 === 0 || fait === liste.length) {
           barre.style.width = (part0 + (part1 - part0) * fait / liste.length) + "%";
           const reste = (performance.now() - debut) / fait * (liste.length - fait) / 1000;
@@ -5579,10 +5580,15 @@ async function analyser(fichiers) {
   PERSONNES = ((await lireReglage("personnes")) || []).map(P => ({...P, e: Float32Array.from(P.e)}));
   await chargerMemoire([...fichiers, ...fichiersVideo]);
   const photos = new Array(fichiers.length);
-  await parallele(fichiers, 12, async (f, i) => { photos[i] = await lirePhoto(f); }, 0, qualite ? 30 : 90, "Lecture des dates et des lieux");
+  let lectureFinie = false;
+  await parallele(fichiers, 12, async (f, i) => { const p = await lirePhoto(f); if (!lectureFinie) photos[i] = p; }, 0, qualite ? 30 : 90, "Lecture des dates et des lieux");
   const videos = new Array(fichiersVideo.length);
-  if (videos.length) await parallele(fichiersVideo, 6, async (f, i) => { videos[i] = await lireVideo(f); }, qualite ? 30 : 90, qualite ? 30 : 90, "Lecture des vidéos");
+  if (videos.length) await parallele(fichiersVideo, 6, async (f, i) => { const v = await lireVideo(f); if (!lectureFinie) videos[i] = v; }, qualite ? 30 : 90, qualite ? 30 : 90, "Lecture des vidéos");
 
+  lectureFinie = true;
+  const nbIllisibles = photos.filter(p => !p).length + videos.filter(v => !v).length;
+  for (const T of [photos, videos]) for (let i = T.length - 1; i >= 0; i--) if (!T[i]) T.splice(i, 1);
+  if (nbIllisibles) setTimeout(() => avis(`${nbIllisibles.toLocaleString("fr-FR")} ${nbIllisibles > 1 ? "fichiers n'ont pas pu être lus" : "fichier n'a pas pu être lu"} (abîmé ou format inconnu) : ${nbIllisibles > 1 ? "ils ont été laissés" : "il a été laissé"} de côté.`), 2000);
   let nbDoublons = 0, floues = [];
   if (qualite) {
     await parallele(photos.filter(p => !p.memoire), 4, analyserQualite, 30, 90, "Contrôle de la netteté et des doublons");
@@ -6508,12 +6514,12 @@ if (NATIF) (() => {
     const nV = nouveaux.filter(x => x.v).length;
     const suivi = tpSuivi(`📷 ${nouveaux.length.toLocaleString("fr-FR")} ${nouveaux.length > 1 ? "nouveaux éléments" : "nouvel élément"} de votre photothèque${nV ? ` (dont ${nV} vidéo${nV > 1 ? "s" : ""})` : ""} — laissez l'appli ouverte`, nouveaux.length);
     let fait = 0, k = 0, erreur = null, rates = 0;
-    BIB_EN_COURS = true;
+    BIB_EN_COURS = true; garderEveil(true); marquerImport(nouveaux.length);
     await Promise.all([0, 1, 2].map(async () => {
       while (k < nouveaux.length && !erreur) {
         const x = nouveaux[k++];
         try {
-          const r = await natif("image", {id: x.id, cote: x.v ? 800 : 1600});
+          const r = await avecDelai(natif("image", {id: x.id, cote: x.v ? 800 : 1600}), 90000);
           let nom = r.nom || (x.v ? "VIDEO.MOV" : "IMG.JPG");
           if (!x.v) nom = nom.replace(/\.[^.]+$/, "") + ".JPG";
           const taille = tailleDe(x.id), blob = await b64Blob(r.b64);
@@ -6524,7 +6530,7 @@ if (NATIF) (() => {
         suivi.avance(++fait); suivi.octets(fait, nouveaux.length);
       }
     }));
-    BIB_EN_COURS = false;
+    BIB_EN_COURS = false; garderEveil(false); marquerImport(0);
     if (erreur) suivi.fin("⚠️ Plus assez de place sur l'iPhone : une partie des photos n'a pas pu être rangée. Libérez de l'espace, puis réessayez.", true);
     else suivi.fin(`✅ ${(fait - rates).toLocaleString("fr-FR")} ${fait - rates > 1 ? "éléments rangés" : "élément rangé"}.` + (rates ? ` ${rates} n'ont pas pu être lus (photo iCloud pas encore téléchargée ?) : ils seront réessayés la prochaine fois.` : ""), !!rates && rates === fait);
   }
@@ -7318,6 +7324,33 @@ document.addEventListener("click", e => {
   const art = b.closest(".album"), a = ETAT && ETAT.vue && ETAT.vue.albums.find(x => x.id === art.id);
   if (a) famDemander(a);
 });
+
+// ----------------------------------------------------------------- gros imports : délai par photo, écran allumé, reprise après interruption
+function avecDelai(pr, ms, quoi = "délai dépassé") { let t; return Promise.race([pr, new Promise((_, ko) => { t = setTimeout(() => ko(new Error(quoi)), ms); })]).finally(() => clearTimeout(t)); }
+let EVEIL_N = 0, EVEIL = null;
+async function garderEveil(on) {
+  EVEIL_N = Math.max(0, EVEIL_N + (on ? 1 : -1));
+  const veut = EVEIL_N > 0;
+  if (NATIF) { try { await natif("veille", {on: veut}); } catch (e) {} return; }
+  try {
+    if (veut && !EVEIL && navigator.wakeLock && document.visibilityState === "visible") { EVEIL = await navigator.wakeLock.request("screen"); EVEIL.addEventListener("release", () => { EVEIL = null; }); }
+    if (!veut && EVEIL) { const e = EVEIL; EVEIL = null; await e.release(); }
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && EVEIL_N > 0 && !EVEIL && !NATIF) { EVEIL_N--; garderEveil(true); } });
+const DEBUT_SEANCE = Date.now();
+async function marquerImport(n) { try { await ecrireReglageBrut("importEnCours", n ? {n, t: Date.now()} : null); } catch (e) {} }
+setTimeout(async () => {
+  try {
+    const x = await lireReglage("importEnCours"); if (!x || !x.n || x.t >= DEBUT_SEANCE || BIB_EN_COURS) return;
+    await marquerImport(0);
+    avis(`⚠️ Le dernier rangement de photos (${x.n.toLocaleString("fr-FR")} éléments) a été interrompu : appli fermée, iPhone verrouillé ou mémoire pleine. Relancez-le simplement : ce qui est déjà rangé ne sera pas refait.`);
+  } catch (e) {}
+}, 2500);
+async function analyser(fichiers) {
+  garderEveil(true);
+  try { return await analyser0(fichiers); } finally { garderEveil(false); }
+}
 </script>
 </body>
 </html>

@@ -26,6 +26,9 @@ final class PontPhotos {
         case "reglages":
             if let u = URL(string: UIApplication.openSettingsURLString) { await UIApplication.shared.open(u) }
             return true
+        case "veille":   // écran allumé pendant un gros rangement (sinon l'iPhone se verrouille et tout s'arrête)
+            UIApplication.shared.isIdleTimerDisabled = (a["on"] as? Bool) ?? false
+            return true
         case "choisirPlus":
             if let p = presentateur { _ = await PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: p) }
             return true
