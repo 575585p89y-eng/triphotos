@@ -41,7 +41,7 @@ jobs:
           AUTH="-allowProvisioningUpdates -authenticationKeyPath $HOME/cles/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
           xcodebuild -project ClicClap.xcodeproj -scheme ClicClap -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/ClicClap.xcarchive archive \
-            DEVELOPMENT_TEAM="$TEAM_ID" CURRENT_PROJECT_VERSION=${{ github.run_number }} $AUTH | tail -n 80
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" CURRENT_PROJECT_VERSION=${{ github.run_number }} $AUTH | tail -n 80
           sed -i '' "s/__TEAM__/$TEAM_ID/" ExportOptions.plist
           xcodebuild -exportArchive -archivePath build/ClicClap.xcarchive -exportOptionsPlist ExportOptions.plist \
             -exportPath build/export $AUTH | tail -n 80
