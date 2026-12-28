@@ -1,0 +1,35 @@
+# Leçons pour publier une appli iPhone (TestFlight / App Store)
+
+Aide-mémoire tiré de la mise en ligne de Clic&Clap (décembre 2026).
+À relire avant chaque nouvelle appli.
+
+## Côté Apple (à faire par la personne, une fois par appli)
+
+1. **Identifiant de lot (Bundle ID)** : le noter **exactement** tel qu'il apparaît dans
+   App Store Connect → appli → Distribution → « Informations générales » → « Identifiant de lot ».
+   Le code de l'appli doit utiliser **le même** (ici `ClicandClap`, et non `fr.clicetclap.app`
+   comme prévu au départ). S'ils diffèrent, Apple répond « No suitable application records were found ».
+2. Cocher les capacités nécessaires sur l'identifiant (ex. **Associated Domains** pour Face ID / passkeys),
+   dans developer.apple.com → Certificates, IDs & Profiles → Identifiers.
+3. Clé API App Store Connect (rôle Admin) : Key ID + Issuer ID + fichier .p8.
+   Le .p8 ne se télécharge **qu'une fois** : le garder précieusement. Il va uniquement
+   dans les secrets GitHub, jamais dans la conversation.
+4. Secrets GitHub : `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `TEAM_ID`.
+5. Ne **pas** cliquer « Soumettre pour vérification » pour un simple test TestFlight.
+
+## Côté fabrication (GitHub Actions, sans Mac personnel)
+
+- **Xcode 26 minimum** exigé par Apple (iOS 26 SDK). À partir d'avril 2027 : Xcode 27 / iOS 27 SDK.
+  Les Mac GitHub n'utilisent pas forcément le plus récent par défaut : choisir explicitement
+  la version (`sudo xcode-select -s /Applications/Xcode_26.x.app/...`).
+- Sans appareil enregistré, la signature automatique échoue (« team has no devices »).
+  Solution : créer **par l'API** un certificat de distribution et un profil App Store temporaires
+  (`ios/signature.py`), signer en **manuel**, puis tout supprimer à la fin.
+- `exportArchive` avec `destination=upload` échoue souvent (« Error Downloading App Information ») :
+  exporter un `.ipa` puis l'envoyer avec `xcrun altool --upload-app` (messages d'erreur plus clairs).
+- Numéro de build : utiliser `github.run_number` pour qu'il augmente à chaque envoi.
+- Déclarer `ITSAppUsesNonExemptEncryption = false` dans Info.plist (évite la question d'export).
+- **Mac GitHub souvent saturés** (jobs annulés « not acquired by Runner ») : relancer en alternant
+  `macos-15`, `macos-26`, `macos-latest`, `macos-15-intel`. `macos-14` n'est plus accepté.
+  Plan B gratuit : **Xcode Cloud** (inclus dans l'abonnement Apple Developer, 25 h/mois).
+- Les versions TestFlight expirent après 90 jours : prévoir une relance automatique régulière.
