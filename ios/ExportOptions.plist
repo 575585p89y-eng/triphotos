@@ -4,7 +4,9 @@
 <dict>
 	<key>method</key><string>app-store-connect</string>
 	<key>destination</key><string>upload</string>
-	<key>signingStyle</key><string>automatic</string>
+	<key>signingStyle</key><string>manual</string>
+	<key>signingCertificate</key><string>Apple Distribution</string>
+	<key>provisioningProfiles</key><dict><key>fr.clicetclap.app</key><string>__PROFIL__</string></dict>
 	<key>teamID</key><string>__TEAM__</string>
 	<key>uploadSymbols</key><true/>
 	<key>manageAppVersionAndBuildNumber</key><false/>

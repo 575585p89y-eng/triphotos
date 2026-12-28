@@ -36,13 +36,33 @@ jobs:
         if: env.ASC_KEY_P8 != '' && env.TEAM_ID != ''
         working-directory: ios
         run: |
-          set -o pipefail
-          mkdir -p ~/cles && printf '%s' "$ASC_KEY_P8" > ~/cles/AuthKey_$ASC_KEY_ID.p8
-          AUTH="-allowProvisioningUpdates -authenticationKeyPath $HOME/cles/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          set -eo pipefail
+          mkdir -p ~/cles && printf '%s\n' "$ASC_KEY_P8" > ~/cles/AuthKey_$ASC_KEY_ID.p8
+          # 1. certificat + profil App Store temporaires, créés chez Apple avec la clé API
+          python3 signature.py prepare
+          NOM=$(python3 -c "import json;print(json.load(open('build/signature.json'))['nom'])")
+          UUID=$(python3 -c "import json;print(json.load(open('build/signature.json'))['uuid'])")
+          # 2. trousseau temporaire
+          openssl x509 -inform DER -in build/dist.cer -out build/dist.pem
+          openssl pkcs12 -export -legacy -inkey build/dist.key -in build/dist.pem -out build/dist.p12 -passout pass:ci 2>/dev/null || openssl pkcs12 -export -inkey build/dist.key -in build/dist.pem -out build/dist.p12 -passout pass:ci
+          KC=$RUNNER_TEMP/ci.keychain-db
+          security create-keychain -p ci "$KC"; security set-keychain-settings -lut 3600 "$KC"; security unlock-keychain -p ci "$KC"
+          security import build/dist.p12 -k "$KC" -P ci -A -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do mkdir -p "$d"; cp build/profil.mobileprovision "$d/$UUID.mobileprovision"; done
+          # 3. fabrication signée
           xcodebuild -project ClicClap.xcodeproj -scheme ClicClap -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/ClicClap.xcarchive archive \
-            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" CURRENT_PROJECT_VERSION=${{ github.run_number }} $AUTH | tail -n 80
-          sed -i '' "s/__TEAM__/$TEAM_ID/" ExportOptions.plist
-          xcodebuild -exportArchive -archivePath build/ClicClap.xcarchive -exportOptionsPlist ExportOptions.plist \
-            -exportPath build/export $AUTH | tail -n 80
-          rm -f ~/cles/AuthKey_$ASC_KEY_ID.p8
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$NOM" CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -n 80
+          # 4. envoi sur TestFlight
+          sed -i '' "s/__TEAM__/$TEAM_ID/; s/__PROFIL__/$NOM/" ExportOptions.plist
+          xcodebuild -exportArchive -archivePath build/ClicClap.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath build/export \
+            -allowProvisioningUpdates -authenticationKeyPath $HOME/cles/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID | tail -n 80
+      - name: Nettoyage (certificat temporaire révoqué, clé effacée)
+        if: always() && env.ASC_KEY_P8 != ''
+        working-directory: ios
+        run: |
+          python3 signature.py nettoyer || true
+          rm -rf ~/cles build/dist.* "$RUNNER_TEMP/ci.keychain-db"
