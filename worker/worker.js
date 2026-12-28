@@ -19,6 +19,8 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
+      if (url.pathname === "/.well-known/apple-app-site-association")   // l'appli iPhone Clic&Clap peut utiliser les clés d'accès (Face ID) de ce site
+        return new Response(JSON.stringify({webcredentials: {apps: ["AN8377HZB4.fr.clicetclap.app"]}}), {headers: {"Content-Type": "application/json", "Cache-Control": "public, max-age=3600"}});
       if (url.pathname.startsWith("/api/")) return await api(req, env, url, ctx);
       return await statique(req, env, url, ctx);
     } catch (e) {
