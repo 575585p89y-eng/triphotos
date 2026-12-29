@@ -33,3 +33,13 @@ Aide-mémoire tiré de la mise en ligne de Clic&Clap (décembre 2026).
   `macos-15`, `macos-26`, `macos-latest`, `macos-15-intel`. `macos-14` n'est plus accepté.
   Plan B gratuit : **Xcode Cloud** (inclus dans l'abonnement Apple Developer, 25 h/mois).
 - Les versions TestFlight expirent après 90 jours : prévoir une relance automatique régulière.
+
+## Travail long en arrière-plan (appli quittée)
+
+- Une page web dans l'appli (WKWebView) s'arrête dès qu'on quitte l'appli : un long travail doit être fait **en Swift**.
+- iOS 26+ : `BGContinuedProcessingTaskRequest` (jauge système, continue pendant qu'on utilise d'autres applis).
+  Avant iOS 26 : `beginBackgroundTask` (sursis de quelques minutes) + `BGProcessingTaskRequest` (reprise plus tard, souvent la nuit).
+- Déclarer dans Info.plist : `UIBackgroundModes` = `processing` et `BGTaskSchedulerPermittedIdentifiers`
+  (identifiants qui commencent par l'identifiant de lot). Enregistrer les tâches au lancement de l'appli.
+- Fermer l'appli en la balayant vers le haut arrête tout : le dire à l'utilisateur.
+- Exemple : `ios/ClicClap/Preparateur.swift`.
