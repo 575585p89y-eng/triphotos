@@ -32,6 +32,9 @@ jobs:
       - name: Projet Xcode
         working-directory: ios
         run: DEVELOPMENT_TEAM="$TEAM_ID" xcodegen generate
+      - name: Tests du moteur de rangement en arrière-plan
+        working-directory: ios
+        run: swiftc -O ClicClap/MoteurPreparation.swift Tests/main.swift -o tests-moteur && ./tests-moteur
       - name: Vérification (compile pour le simulateur, sans signature)
         working-directory: ios
         run: |

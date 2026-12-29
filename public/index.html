@@ -533,6 +533,9 @@ html.gp-mode body>*:not(#gp):not(.gp-plein):not(.gp-cadre-plein):not(#tp-envois)
 #film .fam-vue{max-width:900px}.fam-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:10px 0}
 .fam-v{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:#e2e8f0;cursor:pointer}.fam-v img{width:100%;height:100%;object-fit:cover}
 .fam-v span{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:1px 6px;border-radius:99px}
+
+.prep-fond{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:60;background:#0f172a;color:#fff;border-radius:14px;padding:10px 14px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.prep-fond details{margin-top:4px;font-size:12px;opacity:.8}.prep-fond pre{white-space:pre-wrap;margin:4px 0 0;font-size:11px;max-height:30vh;overflow:auto}
 </style>
 </head>
 <body>
@@ -7368,6 +7371,26 @@ if (NATIF) {
     } catch (e) { telecharger0(blob, nom); }
   };
 }
+// App iPhone : on montre ce que l'iPhone a préparé en arrière-plan (et un journal pour comprendre si ça bloque)
+if (NATIF) (() => {
+  let boite = null, minuterie = null;
+  async function maj() {
+    let e; try { e = await natif("etatPreparation"); } catch (x) { return; }   // ancienne version de l'appli
+    if (!e || (!e.restants && !e.enCours && !BIB_EN_COURS)) { if (boite) { boite.remove(); boite = null; } return; }
+    if (!boite) {
+      boite = document.createElement("div"); boite.className = "prep-fond";
+      boite.innerHTML = `<div class="prep-l"></div><details><summary>Détails</summary><pre></pre></details>`;
+      document.body.appendChild(boite);
+    }
+    const n = (e.faits || 0) + (e.restants || 0);
+    boite.querySelector(".prep-l").textContent = e.restants
+      ? `📲 Préparation par l'iPhone : ${(e.faits || 0).toLocaleString("fr-FR")} / ${n.toLocaleString("fr-FR")}${e.enCours ? "" : " (en pause)"} — vous pouvez quitter l'appli`
+      : `📲 L'iPhone a tout préparé ✅`;
+    boite.querySelector("pre").textContent = [`restants ${e.restants} · faits ${e.faits} · illisibles ${e.ratees || 0}`, `porteurs : ${(e.porteurs || []).join(", ") || "aucun"}`, ...(e.journal || [])].join("\n");
+  }
+  minuterie = setInterval(maj, 3000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") maj(); });
+})();
 </script>
 </body>
 </html>

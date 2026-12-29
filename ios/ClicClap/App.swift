@@ -29,6 +29,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window = w
     }
 
+    func sceneDidBecomeActive(_ scene: UIScene) { Preparateur.shared.premierPlan() }
+    func sceneDidEnterBackground(_ scene: UIScene) { Preparateur.shared.arrierePlan() }
+
     func sceneWillEnterForeground(_ scene: UIScene) {
         (window?.rootViewController as? WebViewController)?.retourAuPremierPlan()
     }

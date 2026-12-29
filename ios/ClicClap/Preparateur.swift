@@ -6,199 +6,130 @@ import BackgroundTasks
 import UserNotifications
 
 /// Prépare les copies allégées (JPEG 1 600 px) des photos à ranger, côté iPhone,
-/// pour que le rangement continue quand on quitte l'appli ou qu'on verrouille l'iPhone.
-/// - iOS 26 et plus : tâche « continue » d'Apple (avec sa jauge de progression) ;
-/// - avant : quelques minutes de sursis, puis la suite quand l'iPhone le permet (souvent la nuit, en charge).
-/// La page reprend ensuite ces copies toutes prêtes : instantané.
+/// pour que le rangement continue quand on quitte l'appli.
+/// Porteurs du moteur :
+/// - « ecran » : l'appli est à l'écran ;
+/// - « sursis » : on vient de quitter l'appli (quelques dizaines de secondes accordées par iOS) ;
+/// - « continu » : tâche continue d'iOS 26 (jauge d'Apple, continue pendant qu'on utilise d'autres applis) ;
+/// - « nuit » : tâche de fond qu'iOS lance quand il le veut (souvent la nuit, en charge).
 final class Preparateur: @unchecked Sendable {
     static let shared = Preparateur()
     static let idContinu = "ClicandClap.rangement"
     static let idNuit = "ClicandClap.rangement.nuit"
+    typealias Element = MoteurPreparation.Element
 
-    struct Element: Codable, Hashable { let id: String; let c: Double }
-
-    private let verrou = NSLock()
-    private var liste: [Element] = []
-    private var travail: Task<Void, Never>?
-    private var faits = 0
-    private var total = 0
-
-    let dossier: URL = {
-        let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("legers", isDirectory: true)
-        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
-        return u
-    }()
-    private var fichierListe: URL { dossier.appendingPathComponent("a-preparer.json") }
+    let moteur: MoteurPreparation
+    private var sursis: UIBackgroundTaskIdentifier = .invalid
+    private(set) var journal: [String] = []
+    private let verrouJournal = NSLock()
 
     private init() {
-        if let d = try? Data(contentsOf: fichierListe), let l = try? JSONDecoder().decode([Element].self, from: d) { liste = l }
+        let dossier = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("legers", isDirectory: true)
+        moteur = MoteurPreparation(dossier: dossier, paralleles: 3) { e in
+            let c = try await Preparateur.copieAllegee(id: e.id, cote: e.c)
+            return (c.data, ["nom": c.nom, "w": c.w, "h": c.h])
+        }
+        moteur.quandFini = { [weak self] in self?.notifierFin() }
     }
 
-    // ----------------------------------------------------------------- enregistrement (au lancement de l'appli)
+    func noter(_ s: String) {
+        let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
+        verrouJournal.lock(); journal.append("\(f.string(from: Date())) \(s)"); if journal.count > 40 { journal.removeFirst() }; verrouJournal.unlock()
+    }
+
+    // ----------------------------------------------------------------- au lancement de l'appli
     func enregistrer() {
         if #available(iOS 26.0, *) {
-            BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.idContinu, using: nil) { tache in
-                self.executer(tache)
-            }
+            BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.idContinu, using: nil) { [weak self] t in self?.executer(t, porteur: "continu") }
         }
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.idNuit, using: nil) { tache in
-            self.executer(tache)
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.idNuit, using: nil) { [weak self] t in self?.executer(t, porteur: "nuit") }
+    }
+
+    // ----------------------------------------------------------------- appli à l'écran / quittée
+    func premierPlan() {
+        finSursis()
+        moteur.tenir("ecran")
+    }
+
+    func arrierePlan() {
+        guard moteur.restants > 0 else { moteur.lacher("ecran"); return }
+        // Sursis : iOS laisse encore travailler un moment après qu'on a quitté l'appli
+        sursis = UIApplication.shared.beginBackgroundTask(withName: "Rangement des photos") { [weak self] in
+            self?.noter("sursis écoulé")
+            self?.moteur.lacher("sursis")
+            self?.finSursis()
         }
-    }
-
-    // ----------------------------------------------------------------- copies prêtes
-    private func nomSur(_ id: String) -> String {
-        String(id.map { $0.isLetter || $0.isNumber ? $0 : "_" })
-    }
-    private func fichiers(_ id: String) -> (URL, URL) {
-        let b = nomSur(id)
-        return (dossier.appendingPathComponent(b + ".jpg"), dossier.appendingPathComponent(b + ".json"))
-    }
-
-    /// Copie déjà prête pour cette photo ? On la rend et on l'efface (la page la garde de son côté).
-    func prendre(id: String) -> [String: Any]? {
-        let (j, m) = fichiers(id)
-        guard let data = try? Data(contentsOf: j), let md = try? Data(contentsOf: m),
-              let meta = try? JSONSerialization.jsonObject(with: md) as? [String: Any] else { return nil }
-        try? FileManager.default.removeItem(at: j)
-        try? FileManager.default.removeItem(at: m)
-        verrou.lock(); liste.removeAll { $0.id == id }; verrou.unlock()
-        var r = meta
-        r["b64"] = data.base64EncodedString()
-        return r
-    }
-
-    func etat() -> [String: Any] {
-        verrou.lock(); defer { verrou.unlock() }
-        return ["restants": liste.count, "faits": faits, "total": total, "enCours": travail != nil]
-    }
-
-    // ----------------------------------------------------------------- demande de la page : préparer ces photos
-    func ajouter(_ L: [Element]) {
-        verrou.lock()
-        var deja = Set(liste)
-        for e in L where !deja.contains(e) { liste.append(e); deja.insert(e) }
-        total = liste.count; faits = 0
-        verrou.unlock()
-        sauver()
-        demanderNotification()
-        demarrer()
-    }
-
-    private func sauver() {
-        verrou.lock(); let l = liste; verrou.unlock()
-        if let d = try? JSONEncoder().encode(l) { try? d.write(to: fichierListe, options: .atomic) }
-    }
-
-    private func demarrer() {
-        verrou.lock(); let actif = travail != nil; let vide = liste.isEmpty; verrou.unlock()
-        if actif || vide { return }
+        noter("appli quittée, \(moteur.restants) photos restantes, sursis \(sursis != .invalid ? "accordé" : "refusé")")
+        if sursis != .invalid { moteur.tenir("sursis", fin: { [weak self] _ in DispatchQueue.main.async { self?.finSursis() } }) }
+        moteur.lacher("ecran")
         programmerNuit()
+    }
+
+    private func finSursis() {
+        if sursis != .invalid { UIApplication.shared.endBackgroundTask(sursis); sursis = .invalid }
+    }
+
+    // ----------------------------------------------------------------- la page demande de préparer des photos
+    /// Renvoie ce qui a été obtenu d'iOS (affiché par la page)
+    func ajouter(_ L: [Element]) -> [String: Any] {
+        moteur.ajouter(L)
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        if UIApplication.shared.applicationState == .active { moteur.tenir("ecran") }
+        programmerNuit()
+        var continu = "indisponible (iOS antérieur à 26)"
         if #available(iOS 26.0, *) {
             let req = BGContinuedProcessingTaskRequest(identifier: Self.idContinu,
                                                        title: "Rangement des photos",
                                                        subtitle: "Clic&Clap prépare vos photos")
-            req.strategy = .fail
-            do { try BGTaskScheduler.shared.submit(req); return } catch { /* refusé : on continue sans */ }
+            req.strategy = .queue
+            do { try BGTaskScheduler.shared.submit(req); continu = "accepté" }
+            catch { continu = "refusé : \(error.localizedDescription)" }
         }
-        // Sans tâche continue : on travaille tout de suite, avec le sursis que l'iPhone accorde en arrière-plan
-        DispatchQueue.main.async {
-            var sursis: UIBackgroundTaskIdentifier = .invalid
-            sursis = UIApplication.shared.beginBackgroundTask(withName: "rangement") {
-                self.arreter()
-                UIApplication.shared.endBackgroundTask(sursis); sursis = .invalid
-            }
-            let ok = self.lancer({ _, _ in }, fin: {
-                DispatchQueue.main.async { if sursis != .invalid { UIApplication.shared.endBackgroundTask(sursis); sursis = .invalid } }
-            })
-            if !ok && sursis != .invalid { UIApplication.shared.endBackgroundTask(sursis); sursis = .invalid }
-        }
+        noter("préparation de \(L.count) photos demandée ; tâche continue \(continu)")
+        return ["ok": true, "continu": continu == "accepté", "detail": continu]
     }
 
     private func programmerNuit() {
         let req = BGProcessingTaskRequest(identifier: Self.idNuit)
         req.requiresExternalPower = false
         req.requiresNetworkConnectivity = false
-        try? BGTaskScheduler.shared.submit(req)
+        do { try BGTaskScheduler.shared.submit(req) } catch { noter("tâche de nuit refusée : \(error.localizedDescription)") }
     }
 
-    private func executer(_ tache: BGTask) {
-        var progres: (Int, Int) -> Void = { _, _ in }
+    private func executer(_ tache: BGTask, porteur: String) {
+        noter("tâche \(porteur) lancée par iOS")
+        let fini = Verrou()
+        let finir: (Bool) -> Void = { ok in if fini.premiere() { tache.setTaskCompleted(success: ok) } }
+        var progres: ((Int64, Int64) -> Void)? = nil
         if #available(iOS 26.0, *), let t = tache as? BGContinuedProcessingTask {
             progres = { f, n in
-                t.progress.totalUnitCount = Int64(max(n, 1))
-                t.progress.completedUnitCount = Int64(f)
+                t.progress.totalUnitCount = n
+                t.progress.completedUnitCount = min(f, n)
+                t.updateTitle("Rangement des photos", subtitle: "\(f) / \(n) photos préparées")
             }
         }
-        tache.expirationHandler = { self.arreter() }
-        let demarre = lancer(progres, fin: {
-            tache.setTaskCompleted(success: true)
+        tache.expirationHandler = { [weak self] in
+            self?.noter("tâche \(porteur) arrêtée par iOS")
+            self?.moteur.lacher(porteur)
+            finir(false)
+        }
+        moteur.tenir(porteur, progres: progres, fin: { [weak self] ok in
+            self?.noter("tâche \(porteur) terminée (\(ok ? "tout est prêt" : "interrompue"))")
+            if !ok { self?.programmerNuit() }
+            finir(ok)
         })
-        if !demarre { tache.setTaskCompleted(success: true) }
     }
 
-    private func arreter() {
-        verrou.lock(); let t = travail; verrou.unlock()
-        t?.cancel()
-        sauver()
-    }
-
-    /// Lance le travail s'il n'est pas déjà en cours. Renvoie false s'il n'y a rien à faire ou si un travail tourne déjà.
-    @discardableResult
-    private func lancer(_ progres: @escaping (Int, Int) -> Void, fin: @escaping () -> Void) -> Bool {
-        verrou.lock()
-        if travail != nil || liste.isEmpty { verrou.unlock(); return false }
-        total = max(total, liste.count)
-        travail = Task.detached(priority: .utility) { [weak self] in
-            guard let self else { return }
-            await self.boucle(progres)
-            self.verrou.lock(); self.travail = nil; let reste = self.liste.count; self.verrou.unlock()
-            self.sauver()
-            if reste == 0 { self.notifierFin() } else { self.programmerNuit() }
-            fin()
-        }
-        verrou.unlock()
-        return true
-    }
-
-    /// On part de la fin de la liste (la page, elle, part du début) : les deux se rejoignent au milieu.
-    private func boucle(_ progres: @escaping (Int, Int) -> Void) async {
-        var ratees = Set<String>()
-        while !Task.isCancelled {
-            verrou.lock()
-            let e = liste.last { !ratees.contains($0.id) }
-            let n = total
-            verrou.unlock()
-            guard let e else { break }
-            let (j, m) = fichiers(e.id)
-            if !FileManager.default.fileExists(atPath: j.path) {
-                do {
-                    let r = try await Self.copieAllegee(id: e.id, cote: e.c)
-                    try r.data.write(to: j, options: .atomic)
-                    let meta: [String: Any] = ["nom": r.nom, "w": r.w, "h": r.h]
-                    try JSONSerialization.data(withJSONObject: meta).write(to: m, options: .atomic)
-                } catch {
-                    ratees.insert(e.id)   // photo iCloud indisponible… la page la réessaiera
-                    continue
-                }
-            }
-            verrou.lock()
-            liste.removeAll { $0.id == e.id }
-            faits += 1
-            let f = faits
-            verrou.unlock()
-            progres(f, n)
-            if f % 50 == 0 { sauver() }
-        }
+    func etat() -> [String: Any] {
+        var e = moteur.etat()
+        verrouJournal.lock(); e["journal"] = journal; verrouJournal.unlock()
+        return e
     }
 
     // ----------------------------------------------------------------- notification de fin (si l'appli n'est pas à l'écran)
-    private func demanderNotification() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-    }
-
     private func notifierFin() {
+        noter("tout est préparé")
         DispatchQueue.main.async {
             guard UIApplication.shared.applicationState != .active else { return }
             let c = UNMutableNotificationContent()
@@ -224,11 +155,17 @@ final class Preparateur: @unchecked Sendable {
         let taille = CGSize(width: cote, height: cote)
         let ui: UIImage = try await withCheckedThrowingContinuation { k in
             let fini = Verrou()
-            PHImageManager.default().requestImage(for: a, targetSize: taille, contentMode: .aspectFit, options: o) { im, info in
+            let req = PHImageManager.default().requestImage(for: a, targetSize: taille, contentMode: .aspectFit, options: o) { im, info in
                 if let deg = info?[PHImageResultIsDegradedKey] as? Bool, deg { return }
                 guard fini.premiere() else { return }
                 if let im = im { k.resume(returning: im) }
                 else { k.resume(throwing: ErreurPont(message: (info?[PHImageErrorKey] as? Error)?.localizedDescription ?? "image illisible")) }
+            }
+            // photo iCloud qui ne se télécharge pas : on abandonne au bout de 90 s (elle sera réessayée plus tard)
+            DispatchQueue.global().asyncAfter(deadline: .now() + 90) {
+                guard fini.premiere() else { return }
+                PHImageManager.default().cancelImageRequest(req)
+                k.resume(throwing: ErreurPont(message: "délai dépassé"))
             }
         }
         let echelle = min(1, cote / max(ui.size.width, ui.size.height))
@@ -267,7 +204,7 @@ final class Preparateur: @unchecked Sendable {
     }
 }
 
-/// Petit verrou « une seule fois » (le rappel de Photos peut arriver plusieurs fois)
+/// Petit verrou « une seule fois » (un rappel peut arriver plusieurs fois)
 final class Verrou: @unchecked Sendable {
     private let l = NSLock()
     private var fait = false

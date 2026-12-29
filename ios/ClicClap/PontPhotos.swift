@@ -31,8 +31,7 @@ final class PontPhotos {
                 guard let id = d["id"] as? String else { return nil }
                 return Preparateur.Element(id: id, c: (d["c"] as? NSNumber)?.doubleValue ?? 1600)
             }
-            Preparateur.shared.ajouter(L)
-            return ["ok": true, "continu": ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0))]
+            return Preparateur.shared.ajouter(L)
         case "etatPreparation":
             return Preparateur.shared.etat()
         case "veille":   // écran allumé pendant un gros rangement (sinon l'iPhone se verrouille et tout s'arrête)
@@ -46,7 +45,7 @@ final class PontPhotos {
         case "image":
             guard let id = a["id"] as? String else { throw ErreurPont(message: "id manquant") }
             let cote = (a["cote"] as? NSNumber)?.doubleValue ?? 1600
-            if cote <= 1600, let pret = Preparateur.shared.prendre(id: id) { return pret }   // déjà préparée en arrière-plan
+            if cote <= 1600, let pret = Preparateur.shared.moteur.prendre(id: id) { return pret }   // déjà préparée en arrière-plan
             return try await image(id: id, cote: cote)
         case "original":
             guard let id = a["id"] as? String else { throw ErreurPont(message: "id manquant") }
