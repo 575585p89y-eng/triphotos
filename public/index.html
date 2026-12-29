@@ -6512,7 +6512,11 @@ if (NATIF) (() => {
     await ecrireReglageBrut("bibMode", "leger"); BIB_MODE = "leger";
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
     const nV = nouveaux.filter(x => x.v).length;
-    const suivi = tpSuivi(`📷 ${nouveaux.length.toLocaleString("fr-FR")} ${nouveaux.length > 1 ? "nouveaux éléments" : "nouvel élément"} de votre photothèque${nV ? ` (dont ${nV} vidéo${nV > 1 ? "s" : ""})` : ""} — laissez l'appli ouverte`, nouveaux.length);
+    const suivi = tpSuivi(`📷 ${nouveaux.length.toLocaleString("fr-FR")} ${nouveaux.length > 1 ? "nouveaux éléments" : "nouvel élément"} de votre photothèque${nV ? ` (dont ${nV} vidéo${nV > 1 ? "s" : ""})` : ""} — vous pouvez quitter l'appli, ça continue`, nouveaux.length);
+    try {
+      const rp = await natif("preparer", {elements: nouveaux.map(x => ({id: x.id, c: x.v ? 800 : 1600}))});
+      if (rp && rp.ok && nouveaux.length > 30) avis(`📲 Vous pouvez quitter Clic&Clap ou verrouiller l'iPhone : vos photos continuent d'être préparées en arrière-plan${rp.continu ? " (la jauge d'Apple s'affiche en haut de l'écran)" : " (si l'iPhone l'interrompt, il reprend plus tard, souvent la nuit en charge)"}. Une notification vous préviendra. Ne fermez pas l'appli en la balayant vers le haut.`);
+    } catch (e) {}
     let fait = 0, k = 0, erreur = null, rates = 0;
     BIB_EN_COURS = true; garderEveil(true); marquerImport(nouveaux.length);
     await Promise.all([0, 1, 2].map(async () => {
@@ -7344,6 +7348,7 @@ setTimeout(async () => {
   try {
     const x = await lireReglage("importEnCours"); if (!x || !x.n || x.t >= DEBUT_SEANCE || BIB_EN_COURS) return;
     await marquerImport(0);
+    if (NATIF && window.natifOuvrir) { avis("🔄 Reprise du rangement de vos photos là où il s'était arrêté…"); window.natifOuvrir(null); return; }
     avis(`⚠️ Le dernier rangement de photos (${x.n.toLocaleString("fr-FR")} éléments) a été interrompu : appli fermée, iPhone verrouillé ou mémoire pleine. Relancez-le simplement : ce qui est déjà rangé ne sera pas refait.`);
   } catch (e) {}
 }, 2500);
