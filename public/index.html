@@ -3313,7 +3313,7 @@ function reglagesAuto(d) {
   let moy = 0; for (let v = 0; v < 256; v++) moy += v * hist[v]; moy /= n;
   const moyEt = Math.max(1, Math.min(254, (moy - lo) * 255 / Math.max(1, hi - lo)));
   const sombre = moyEt < 82;
-  const gamma = sombre ? Math.min(1, Math.max(0.72, Math.log(0.40) / Math.log(moyEt / 255))) : 1;
+  const gamma = sombre ? Math.min(1, Math.max(moyEt < 45 ? 0.58 : 0.72, Math.log(0.40) / Math.log(moyEt / 255))) : 1;
   const satMoy = sat / n, vib = satMoy < 0.08 ? 0 : satMoy < 0.22 ? 0.12 : 0.05;   // pas de couleur ajoutée aux photos noir et blanc
   const raisons = [];
   if (sombre) raisons.push("photo sombre");
@@ -3321,7 +3321,8 @@ function reglagesAuto(d) {
   if (ecartBlanc > 0.05) raisons.push("couleurs un peu " + (gains[2] > gains[0] ? "jaunes" : "bleues"));
   const score = (sombre ? (1 - gamma) * 150 : 0) + (terne ? 25 + Math.max(0, lo0 - 22) + Math.max(0, 215 - hi0) : 0) + (ecartBlanc > 0.05 ? 300 * ecartBlanc : 0);
   // photo noire ou quasi noire (objectif bouché, photo prise dans la poche…) : inutile, pas à retoucher
-  const noire = hi0 < 60 || (moy < 22 && centile(0.97) < 90);
+  let v2 = 0; for (let v = 0; v < 256; v++) v2 += hist[v] * (v - moy) * (v - moy);
+  const ecartType = Math.sqrt(v2 / n), noire = hi0 < 22 || (ecartType < 7 && moy < 40);
   return {lo, hi, gains, gamma, vib, score, raisons, noire};
 }
 let NOIRES = {};   // photos reconnues noires (mémorisé)
@@ -3338,7 +3339,7 @@ function tablesRetouche(R, force, lum = 0) {
       if (lum) y = 255 * Math.pow(Math.max(0, y) / 255, gL);
       t[v] = y;
     }
-    return t;
+    return courbeOmbres(t, (R.ombres || 0) * force);
   });
 }
 function appliquerRetouche(d, R, force, lum = 0) {
@@ -3383,7 +3384,7 @@ async function avecExif(original, jpeg) {
   } catch (e) { return jpeg; }
 }
 async function imageRetouchee(p, rt, cote) {
-  const src = await createImageBitmap(p.file);
+  const src = await bitmapRetouche(p.file, 0);
   const W = src.width, H = src.height, z = zoneRecadrage(W, H, rt.crop);
   const k = cote ? Math.min(1, cote / Math.max(z.w, z.h)) : 1;
   const c = document.createElement("canvas"); c.width = Math.round(z.w * k); c.height = Math.round(z.h * k);
@@ -3393,21 +3394,22 @@ async function imageRetouchee(p, rt, cote) {
   src.close();
   const im = ctx.getImageData(0, 0, c.width, c.height);
   appliquerRetouche(im.data, rt.R, rt.force, rt.lum || 0);
+  renforcerNettete(im, (rt.R.nettete || 0) * rt.force);
   ctx.putImageData(im, 0, 0);
   return c;
 }
 let REFUS_RETOUCHE = null;
 const RT_PAR_LOT = 40;   // photos dont vous avez refusé la retouche (mémorisé)
-const retouchable = p => /\.jpe?g$/i.test(p.nom) && !p.retouchee && !p.deplace && !p.floue && !categorie(p);
+const retouchable = p => (/\.jpe?g$/i.test(p.nom) || (!RACINE && p.file && (p.file.type === "image/jpeg" || /\.(heic|heif|png|webp)$/i.test(p.nom)))) && !p.video && !p.retouchee && !p.deplace && (!categorie(p) || (categorie(p) === "floue" && floueRattrapable(p)));
 async function chercherRetouches(bouton) {
   if (!REFUS_RETOUCHE) REFUS_RETOUCHE = new Set((await lireReglage("retouchesRefusees")) || []);
   const {albums} = ETAT.vue, vues = new Set(), liste = [];
   for (const a of [...albums].sort((a, b) => finAlbum(b) - finAlbum(a))) for (const p of a.selection)
     if (!vues.has(p) && retouchable(p) && !REFUS_RETOUCHE.has(idPhoto(p))) { vues.add(p); liste.push(p); }
   // puis toutes les autres photos utiles de la bibliothèque (pas seulement celles retenues pour les albums)
-  const reste = ETAT.tout.filter(p => !vues.has(p) && pourAlbums(p) && retouchable(p) && !REFUS_RETOUCHE.has(idPhoto(p)));
+  const reste = ETAT.tout.filter(p => !vues.has(p) && (pourAlbums(p) || floueRattrapable(p)) && retouchable(p) && !REFUS_RETOUCHE.has(idPhoto(p)));
   reste.sort((a, b) => b.date - a.date); for (const p of reste) liste.push(p);
-  ETAT.rtNonJpeg = ETAT.tout.filter(p => pourAlbums(p) && !p.floue && !/\.jpe?g$/i.test(p.nom)).length;
+  ETAT.rtNonJpeg = ETAT.tout.filter(p => pourAlbums(p) && !p.floue && !retouchable(p) && !p.retouchee && !/\.jpe?g$/i.test(p.nom)).length;
   const ajoutees = (ETAT.retouches || []).filter(x => x.ajoutee && x.etat === "proposee");   // photos choisies à la main : on les garde
   ETAT.retouches = [...ajoutees];
   ETAT.rtEnCours = true; let nbNoires = 0;
@@ -3415,9 +3417,9 @@ async function chercherRetouches(bouton) {
   let k = 0;
   for (const p of liste) {
     try {
-      const src = await createImageBitmap(p.file, {resizeWidth: 256, resizeQuality: "medium"});
-      c.width = src.width; c.height = src.height; ctx.drawImage(src, 0, 0); src.close();
-      const R = reglagesAuto(ctx.getImageData(0, 0, c.width, c.height).data);
+      const src = await bitmapRetouche(p.file, 256);
+      c.width = src.width; c.height = src.height; ctx.drawImage(src, 0, 0); src.close && src.close();
+      const px = ctx.getImageData(0, 0, c.width, c.height).data, R = completerReglages(reglagesAuto(px), p, px);
       if (R.noire) { p.noire = true; NOIRES[idPhoto(p)] = 1; nbNoires++; continue; }
       if (R.score >= 25 && R.raisons.length && !ajoutees.some(x => x.p === p)) ETAT.retouches.push({p, R, force: 1, lum: 0, etat: "proposee", crop: {ratio: null, zoom: 1, cx: 0.5, cy: 0.5}});
     } catch (e) {}
@@ -3442,6 +3444,7 @@ async function chercherRetouches(bouton) {
   if (ETAT.onglet === "retouches") rendreRetouches();
 }
 function majOngletRetouches() {
+  const bt = document.getElementById("rt-tout"); if (bt && !bt.disabled && ETAT.retouches) { const n = ETAT.retouches.filter(x => x.etat === "proposee").length; bt.textContent = `✓ Tout valider (${nf(n)})`; bt.classList.toggle("cache", !n); }
   const b = document.querySelector('.onglets [data-onglet="retouches"]');
   if (b && ETAT.retouches) b.textContent = `✨ Retouches légères (${ETAT.retouches.filter(x => x.etat === "proposee").length})`;
 }
@@ -3460,7 +3463,8 @@ async function enregistrerRetouche(rt) {
     p.retouchee = true; p.mini = undefined;
     await memoriserFichier(p, fh);
   } else {
-    p.file = new File([blob], p.nom, {type: "image/jpeg", lastModified: p.file.lastModified});
+    if (BIB_ACTIVE && p.file && BIB_CLES.has(cleBib(p.file))) await garderRetoucheBib(p, blob);
+    else p.file = new File([blob], p.nom.replace(/\.(heic|heif|png|webp)$/i, ".jpg"), {type: "image/jpeg", lastModified: p.file.lastModified});
     p.retouchee = true; p.mini = undefined; rt.telechargeable = true;
   }
   if (rt.crop.ratio || rt.crop.zoom < 1) p.ratio = toile.width / toile.height;
@@ -3468,7 +3472,7 @@ async function enregistrerRetouche(rt) {
 }
 async function apercuRetouche(rt, cAvant, cApres) {
   if (!rt.base) {
-    const src = await createImageBitmap(rt.p.file);
+    const src = await bitmapRetouche(rt.p.file, 0);
     const k = Math.min(1, 640 / Math.max(src.width, src.height));
     const c = document.createElement("canvas"); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
     c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); src.close();
@@ -3480,7 +3484,7 @@ async function apercuRetouche(rt, cAvant, cApres) {
   cApres.width = Math.round(z.w); cApres.height = Math.round(z.h);
   const ctx = cApres.getContext("2d", {willReadFrequently: true});
   ctx.drawImage(b, z.x, z.y, z.w, z.h, 0, 0, cApres.width, cApres.height);
-  const im = ctx.getImageData(0, 0, cApres.width, cApres.height); appliquerRetouche(im.data, rt.R, rt.force, rt.lum || 0); ctx.putImageData(im, 0, 0);
+  const im = ctx.getImageData(0, 0, cApres.width, cApres.height); appliquerRetouche(im.data, rt.R, rt.force, rt.lum || 0); renforcerNettete(im, (rt.R.nettete || 0) * rt.force * 0.7); ctx.putImageData(im, 0, 0);
   // cadre de recadrage visible sur l'image « avant »
   if (z.w < b.width - 1 || z.h < b.height - 1) {
     const a = cAvant.getContext("2d");
@@ -3508,7 +3512,7 @@ function carteRetouche(rt) {
   el.querySelector(".ratio").value = rt.crop.ratio ? String(rt.crop.ratio) : "";
   let attente = null;
   const maj = () => { clearTimeout(attente); attente = setTimeout(() => apercuRetouche(rt, cAv, cAp), 30); };
-  maj();
+  obsRetouche(el, maj, rt, cAv, cAp);
   el.querySelector(".force").oninput = e => { rt.force = e.target.value / 100; maj(); };
   el.querySelector(".lum").oninput = e => { rt.lum = +e.target.value; maj(); };
   el.querySelector(".ratio").onchange = e => { rt.crop.ratio = +e.target.value || null; maj(); };
@@ -3568,9 +3572,9 @@ function choisirRetouches(A) {
     for (const p of sel) {
       let R = {lo: 0, hi: 255, gains: [1, 1, 1], gamma: 1, vib: 0, score: 0, raisons: []};
       try {
-        const src = await createImageBitmap(p.file, {resizeWidth: 256, resizeQuality: "medium"});
-        c.width = src.width; c.height = src.height; ctx.drawImage(src, 0, 0); src.close();
-        R = reglagesAuto(ctx.getImageData(0, 0, c.width, c.height).data);
+        const src = await bitmapRetouche(p.file, 256);
+        c.width = src.width; c.height = src.height; ctx.drawImage(src, 0, 0); src.close && src.close();
+        const px = ctx.getImageData(0, 0, c.width, c.height).data; R = completerReglages(reglagesAuto(px), p, px);
       } catch (e) {}
       if (REFUS_RETOUCHE) REFUS_RETOUCHE.delete(idPhoto(p));
       nouv.push({p, R, force: 1, lum: 0, etat: "proposee", ajoutee: true, crop: {ratio: null, zoom: 1, cx: 0.5, cy: 0.5}});
@@ -3591,9 +3595,11 @@ function rendreRetouches() {
   const L = ETAT.retouches;
   Z.innerHTML = `<section class="bloc"><h2>✨ Retouches légères</h2>
     <p class="sub">L'appli a analysé les photos de vos albums (sauf les floues et les inutiles) et vous propose celles qui gagneraient à être un peu améliorées :
-    photo trop sombre, manque de contraste, couleurs un peu jaunes ou bleues. Les retouches restent naturelles (pas de filtre ni d'effet). Vous pouvez aussi recadrer et régler la luminosité.
+    photo trop sombre ou à contre-jour, manque de contraste, couleurs un peu jaunes ou bleues, photo un peu floue (netteté renforcée). Les retouches restent naturelles (pas de filtre ni d'effet).
+    <b>« ✨ Générer toutes les retouches »</b> prépare l'avant / après de toutes les photos concernées ; validez-les ensuite <b>toutes d'un coup</b> ou <b>une par une</b>. Vous pouvez aussi recadrer et régler la luminosité.
     Pour chaque photo : <b>« ✓ Valider »</b> remplace la photo dans vos albums, <b>« ✗ Refuser »</b> la laisse telle quelle (elle ne sera plus proposée).
     ${RACINE ? `<b>L'original de chaque photo validée est gardé dans le dossier « ${DOS_ORIGINAUX} »</b>, dans votre dossier de photos.`
+      : BIB_ACTIVE ? `Les photos retouchées remplacent les originales dans la photothèque de Clic&Clap (vos albums, partages, livres…). Votre pellicule Photos n'est pas modifiée.`
       : `Avec ce navigateur, les photos retouchées sont utilisées dans les albums téléchargés (ZIP), mais vos fichiers ne sont pas modifiés.`}</p>
     <div class="actions" id="rt-actions"></div><div id="rt-liste"></div></section>`;
   const A = $("#rt-actions"), liste = $("#rt-liste");
@@ -3604,22 +3610,33 @@ function rendreRetouches() {
   }
   const prop = L.filter(x => x.etat === "proposee");
   A.innerHTML = `<span class="sub">${L.length} photo${L.length > 1 ? "s" : ""} proposée${L.length > 1 ? "s" : ""}, les plus utiles d'abord (photos de vos albums), sur ${nf(ETAT.retouchesVues || 0)} vérifiées${ETAT.rtNonJpeg ? ` (${nf(ETAT.rtNonJpeg)} photos HEIC/PNG/RAW non vérifiables)` : ""} · ${L.filter(x => x.etat === "appliquee").length} retouchée${L.filter(x => x.etat === "appliquee").length > 1 ? "s" : ""}</span>`
-    + (prop.length ? `<button class="btn prim" id="rt-tout">✓ Valider les ${prop.length} retouches proposées</button>` : "")
-    + (ETAT.rtReserve && ETAT.rtReserve.length ? `<button class="btn" id="rt-plus">➕ Proposer ${Math.min(RT_PAR_LOT, ETAT.rtReserve.length)} photos de plus (${nf(ETAT.rtReserve.length)} en réserve)</button>` : "")
+    + (ETAT.rtReserve && ETAT.rtReserve.length ? `<button class="btn prim" id="rt-gen">✨ Générer toutes les retouches utiles (${nf(ETAT.rtReserve.length + L.length)} photos)</button>` : "")
+    + (prop.length ? `<button class="btn prim" id="rt-tout">✓ Tout valider (${nf(prop.length)})</button><button class="btn" id="rt-refus">✗ Tout refuser</button>` : "")
+    + (ETAT.rtReserve && ETAT.rtReserve.length ? `<button class="btn" id="rt-plus">➕ Proposer ${Math.min(RT_PAR_LOT, ETAT.rtReserve.length)} photos de plus</button>` : "")
     + `<button class="btn" id="rt-ajout">➕ Choisir d'autres photos à retoucher</button>`
     + (L.some(x => x.telechargeable) ? `<button class="btn" id="rt-zip">⬇ Télécharger les photos retouchées (ZIP)</button>` : "")
     + `<button class="btn" id="rt-re">↻ Chercher à nouveau</button>`;
   const t = $("#rt-tout");
   if (t) t.onclick = async () => {
     if (RACINE && await RACINE.requestPermission({mode: "readwrite"}) !== "granted") return;
-    t.disabled = true; let k = 0;
-    for (const rt of prop) { try { await enregistrerRetouche(rt); } catch (e) { console.warn(e); } t.textContent = `Retouche… ${++k}/${prop.length}`; }
+    t.disabled = true; let k = 0, rates = 0; garderEveil(true);
+    const aFaire = L.filter(x => x.etat === "proposee");
+    for (const rt of aFaire) { if (rt.etat !== "proposee") continue; try { await enregistrerRetouche(rt); } catch (e) { console.warn(e); rates++; } t.textContent = `Retouche… ${++k}/${aFaire.length}`; if (k % 3 === 0) await new Promise(r => setTimeout(r, 0)); }
+    garderEveil(false);
+    avis(`✨ ${nf(k - rates)} photo${k - rates > 1 ? "s" : ""} retouchée${k - rates > 1 ? "s" : ""} : elles remplacent les originales dans vos albums.` + (rates ? ` ${rates} n'ont pas pu l'être.` : ""));
     majOngletRetouches(); rendreRetouches(); majAlbumsApresRetouche();
   };
   const z = $("#rt-zip");
   if (z) z.onclick = async () => telecharger(await creerZip(L.filter(x => x.telechargeable).map(x => ({nom: x.p.nom, file: x.p.file}))), "photos-retouchees.zip");
   $("#rt-re").onclick = e => { e.currentTarget.disabled = true; chercherRetouches(e.currentTarget); };
   $("#rt-ajout").onclick = () => choisirRetouches(A);
+  const gen = $("#rt-gen"); if (gen) gen.onclick = () => { ETAT.retouches.push(...ETAT.rtReserve.splice(0)); majOngletRetouches(); rendreRetouches(); };
+  const rf = $("#rt-refus"); if (rf) rf.onclick = async () => {
+    const aRefuser = L.filter(x => x.etat === "proposee");
+    if (!(await tpDemander(`Refuser les ${aRefuser.length} retouches proposées ? Les photos restent telles quelles et ne seront plus proposées.`, "Tout refuser", "Annuler"))) return;
+    REFUS_RETOUCHE ||= new Set(); for (const rt of aRefuser) { rt.etat = "ignoree"; REFUS_RETOUCHE.add(idPhoto(rt.p)); }
+    await ecrireReglage("retouchesRefusees", [...REFUS_RETOUCHE]); majOngletRetouches(); rendreRetouches();
+  };
   const pl = $("#rt-plus"); if (pl) pl.onclick = () => { ETAT.retouches.push(...ETAT.rtReserve.splice(0, RT_PAR_LOT)); majOngletRetouches(); rendreRetouches(); };
   if (!L.length) liste.innerHTML = `<p class="vide">Aucune photo n'a besoin de retouche : bravo ! Vous pouvez quand même en choisir avec « ➕ Choisir d'autres photos à retoucher ».</p>`;
   for (const rt of L) liste.appendChild(carteRetouche(rt));
@@ -5597,7 +5614,7 @@ async function analyser0(fichiers) {
     await parallele(photos.filter(p => !p.memoire), 4, analyserQualite, 30, 90, "Contrôle de la netteté et des doublons");
     msg("Recherche des doublons…");
     nbDoublons = await chercherDoublons(photos, msg);
-    for (const p of photos) if (!p.doublonDe && p.nettete != null && p.nettete < seuilFlou) { p.floue = true; floues.push(p); }
+    for (const p of photos) if (!p.doublonDe && p.nettete != null && netteteCorrigee(p) < seuilFlou) { p.floue = true; floues.push(p); }
   }
   msg("Repérage des voyages et des événements…");
   await villesPret;
@@ -7391,6 +7408,111 @@ if (NATIF) (() => {
   minuterie = setInterval(maj, 3000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") maj(); });
 })();
+
+/* ================================================================ Retouches : ombres débouchées, netteté, tout générer / tout valider */
+// Version lisible de n'importe quelle photo (JPEG, HEIC…) pour la retouche
+async function bitmapRetouche(file, max) {
+  const f = await lisible(file, max || 4096);
+  try { return max ? await createImageBitmap(f, {resizeWidth: max, resizeQuality: "medium"}) : await createImageBitmap(f); }
+  catch (e) { return await decoder(f, max || 4096); }
+}
+// Compléments à l'analyse automatique : contre-jour (ombres bouchées), photo un peu floue, photo très sombre
+function completerReglages(R, p, d) {
+  const n = d.length / 4; let sombres = 0, clairs = 0;
+  for (let i = 0; i < d.length; i += 16) { const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; if (l < 45) sombres++; else if (l > 170) clairs++; }
+  const fs = sombres * 4 / n, fc = clairs * 4 / n;
+  // très sombre (on ne voit presque rien) mais pas noire : on éclaircit franchement
+  let moy = 0, hi = 0; const h = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4) { const l = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) | 0; h[l]++; moy += l; }
+  moy /= n; { let c = 0; for (let v = 0; v < 256; v++) { c += h[v]; if (c >= 0.995 * n) { hi = v; break; } } }
+  if (!R.noire && moy < 60 && hi < 170) {
+    R.hi = Math.min(R.hi, Math.max(hi * 1.05, 70)); R.lo = Math.min(R.lo, 2); R.gamma = Math.min(R.gamma, 0.75);
+    if (!R.raisons.includes("photo sombre")) R.raisons.push("photo sombre");
+    R.raisons[R.raisons.indexOf("photo sombre")] = "photo très sombre (on ne voit presque rien)"; R.score += 60;
+  }
+  R.ombres = 0;
+  if (fs > 0.22 && fc > 0.08) { R.ombres = Math.min(0.55, 0.25 + (fs - 0.22)); R.raisons.push("visages ou premier plan trop sombres (contre-jour)"); R.score += 30 + 60 * R.ombres; }
+  R.nettete = 0;
+  const seuil = seuilFlouActuel(), nc = p ? netteteCorrigee(p) : null;
+  if (nc != null && nc < seuil * 2.2 && (!p.floue || floueRattrapable(p))) {
+    R.nettete = p.floue ? 1 : nc < seuil * 1.5 ? 0.9 : 0.6;
+    R.raisons.push(p.floue ? "floue : netteté renforcée (vérifiez le résultat)" : "un peu floue (netteté renforcée)"); R.score += p.floue ? 45 : 30;
+  }
+  return R;
+}
+// Ombres débouchées : on éclaircit seulement les tons sombres, sans toucher au ciel ni aux tons clairs
+function courbeOmbres(t, a) {
+  if (!a) return t;
+  for (let v = 0; v < 256; v++) { const x = t[v] / 255, lift = a * Math.pow(1 - x, 3) * x * 3.2; t[v] = 255 * Math.min(1, x + lift); }
+  return t;
+}
+// Netteté douce (masque flou) sur la luminosité seulement : pas de halo coloré
+function renforcerNettete(im, force) {
+  if (!force) return;
+  const {data: d, width: w, height: h} = im, L = new Float32Array(w * h), B = new Float32Array(w * h);
+  for (let i = 0, j = 0; j < L.length; i += 4, j++) L[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  const r = Math.max(1, Math.round(Math.max(w, h) / 1400));   // rayon adapté à la taille de l'image
+  const T = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) { let s = 0; const o = y * w; for (let x = -r; x <= r; x++) s += L[o + Math.min(w - 1, Math.max(0, x))];
+    for (let x = 0; x < w; x++) { T[o + x] = s / (2 * r + 1); s += L[o + Math.min(w - 1, x + r + 1)] - L[o + Math.max(0, x - r)]; } }
+  for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += T[Math.min(h - 1, Math.max(0, y)) * w + x];
+    for (let y = 0; y < h; y++) { B[y * w + x] = s / (2 * r + 1); s += T[Math.min(h - 1, y + r + 1) * w + x] - T[Math.max(0, y - r) * w + x]; } }
+  const k = 1.1 * force;
+  for (let i = 0, j = 0; j < L.length; i += 4, j++) {
+    let diff = (L[j] - B[j]) * k; if (Math.abs(diff) < 1.5) continue;   // on ne renforce pas le grain
+    diff = Math.max(-40, Math.min(40, diff));
+    d[i] += diff; d[i + 1] += diff; d[i + 2] += diff;
+  }
+}
+// Retouche persistante dans la photothèque gardée (iPhone / appli) : la photo retouchée survit à la réouverture
+async function garderRetoucheBib(p, blob) {
+  if (!BIB_ACTIVE || !p.file || !BIB_CLES.has(cleBib(p.file))) return;
+  const f0 = p.file, nf = new File([blob], f0.name, {type: "image/jpeg", lastModified: f0.lastModified});
+  try { Object.assign(nf, {_taille: f0._taille, _cle: f0._cle, _natif: f0._natif, _meta: f0._meta, _instant: f0._instant, _leger: f0._leger, _chemin: f0._chemin}); } catch (e) {}
+  const rec = await bibCopie(nf, false); rec.leger = !!f0._leger;
+  await bibTx("readwrite", st => st.put(rec, rec.k));
+  const j = BIB_FICHIERS.indexOf(f0); if (j >= 0) BIB_FICHIERS[j] = nf;
+  p.file = nf;
+}
+// Aperçus dessinés seulement quand la carte est à l'écran (des centaines de retouches sans saturer la mémoire)
+const OBS_RT = "IntersectionObserver" in window ? new IntersectionObserver(es => {
+  for (const e of es) { const el = e.target, o = el._rt; if (!o) continue;
+    if (e.isIntersecting) o.maj();
+    else { o.cAv.width = o.cAp.width = 0; o.rt.base = null; } }
+}, {rootMargin: "800px 0px"}) : null;
+function obsRetouche(el, maj, rt, cAv, cAp) {
+  if (!OBS_RT) { maj(); return; }
+  el._rt = {maj, rt, cAv, cAp}; OBS_RT.observe(el);
+}
+// Une photo sombre paraît floue (peu de contraste) : on corrige la mesure de netteté selon la luminosité
+function netteteCorrigee(p) {
+  if (p.nettete == null) return null;
+  const l = p.luminosite;
+  return l != null && l < 110 ? p.nettete * Math.min(6, Math.pow(110 / Math.max(20, l), 2)) : p.nettete;
+}
+const seuilFlouActuel = () => +(($("#sensib") || {}).value) || 35;
+// Photo un peu floue qu'une netteté renforcée peut sauver
+const floueRattrapable = p => !!p.floue && !p.floueManuel && !p.doublonDe && netteteCorrigee(p) != null && netteteCorrigee(p) >= seuilFlouActuel() * 0.6;
+// Après une retouche : la photo est réexaminée (éclaircie, elle n'est plus « floue » ; rendue nette, elle revient dans les albums)
+{
+  const enregistrerRetouche0 = enregistrerRetouche;
+  enregistrerRetouche = async function (rt) {
+    await enregistrerRetouche0(rt);
+    const p = rt.p, avant = !!p.floue;
+    try {
+      await analyserQualite(p);
+      p.floue = !p.doublonDe && p.nettete != null && netteteCorrigee(p) < seuilFlouActuel();
+      if (!p.floue && avant) p.garde = true;
+      memoriser([p]);
+      if (avant !== p.floue) ETAT.rtRecalc = true;
+    } catch (e) {}
+  };
+  const majAlbums0 = majAlbumsApresRetouche;
+  majAlbumsApresRetouche = function () {
+    if (ETAT.rtRecalc) { ETAT.rtRecalc = false; recalculer(); return; }
+    majAlbums0();
+  };
+}
 </script>
 </body>
 </html>
