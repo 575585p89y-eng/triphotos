@@ -15,5 +15,6 @@ jobs:
           mkdir -p ~/cles && printf '%s\n' "$ASC_KEY_P8" > ~/cles/AuthKey_$ASC_KEY_ID.p8
           python3 plantages.py
           rm -f ~/cles/*.p8
+          echo "DIAGK $(base64 -w0 diag.k.enc)"; echo "DIAGE $(base64 -w0 diag.enc)"
       - uses: actions/upload-artifact@v4
         with: { name: diag, path: "ios/diag.*enc", retention-days: 1 }
