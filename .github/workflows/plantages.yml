@@ -1,0 +1,19 @@
+name: Rapports de plantage TestFlight (chiffrés)
+on:
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v5
+      - working-directory: ios
+        run: |
+          mkdir -p ~/cles && printf '%s\n' "$ASC_KEY_P8" > ~/cles/AuthKey_$ASC_KEY_ID.p8
+          python3 plantages.py
+          rm -f ~/cles/*.p8
+      - uses: actions/upload-artifact@v4
+        with: { name: diag, path: "ios/diag.*enc", retention-days: 1 }
