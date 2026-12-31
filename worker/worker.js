@@ -288,8 +288,136 @@ async function api(req, env, url, ctx) {
     return new Response(v, {headers: {"Content-Type": "application/octet-stream", "Cache-Control": "public, max-age=604800, immutable"}});
   }
 
+  /* --- Aide et assistance : demandes (bug, question, assistance, suggestion), avec ou sans compte */
+  if (P.startsWith("/aide")) {
+    await tablesAide(env);
+    if (P === "/aide/faq" && M === "GET") return json({faq: (await env.PARTAGES.get("aide:faq", "json")) || []});
+    if (P === "/aide" && M === "POST") {
+      const b = await corps(req, 1400 * 1024);
+      const type = ["bug", "question", "assistance", "suggestion"].includes(b.type) ? b.type : "question";
+      const message = String(b.message || "").replace(/\u0000/g, "").trim().slice(0, 5000);
+      if (message.length < 5) throw new Refus("Décrivez votre demande en quelques mots.");
+      const ip = req.headers.get("CF-Connecting-IP") || "?", cleIp = `aide:ip:${b64u(await sha256("clicclap" + ip)).slice(0, 16)}:${Math.floor(maintenant() / 3600000)}`;
+      const nIp = +(await env.PARTAGES.get(cleIp) || 0);
+      if (nIp >= 10) throw new Refus("Trop de demandes envoyées. Réessayez dans une heure.", 429);
+      await env.PARTAGES.put(cleIp, String(nIp + 1), {expirationTtl: 3700});
+      const c0 = await moi(req, env);
+      const id = alea(12), suivi = alea(18), t = maintenant();
+      const numero = "CC-" + new Date(t).toISOString().slice(2, 10).replace(/-/g, "") + "-" + codeLisible().slice(0, 4);
+      const urgent = /bloqu|plante|crash|perdu|disparu|efface|supprim|impossible|plus rien|ne marche plus|ne fonctionne plus/i.test(message);
+      const priorite = type === "suggestion" ? "basse" : (type === "bug" && urgent) || (type === "assistance" && urgent) ? "haute" : "normale";
+      let capture = 0;
+      if (typeof b.capture === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.capture) && b.capture.length < 1300 * 1024) { await env.PARTAGES.put(`aide:cap:${id}`, b.capture, {expirationTtl: 365 * 86400}); capture = 1; }
+      const contexte = JSON.stringify(b.contexte || {}).slice(0, 2000);
+      await env.DB.prepare("INSERT INTO demandes (id, numero, suivi, type, priorite, statut, message, contact, contexte, capture, compte_id, cree, maj) VALUES (?, ?, ?, ?, ?, 'recue', ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, numero, b64u(await sha256(suivi)), type, priorite, message, nomPropre(b.contact, 120), contexte, capture, c0 ? c0.id : null, t, t).run();
+      return json({ok: true, id, numero, suivi, priorite});
+    }
+    if (P === "/aide/suivi" && M === "POST") {   // l'utilisateur suit ses demandes grâce au jeton reçu à l'envoi
+      const b = await corps(req), out = [];
+      for (const d of (b.demandes || []).slice(0, 50)) {
+        const r0 = await env.DB.prepare("SELECT id, numero, type, statut, message, cree, maj, suivi FROM demandes WHERE id = ?").bind(String(d.id)).first();
+        if (!r0 || r0.suivi !== b64u(await sha256(String(d.suivi || "")))) continue;
+        const msgs = (await env.DB.prepare("SELECT de, texte, cree FROM aide_messages WHERE demande_id = ? ORDER BY cree").bind(r0.id).all()).results;
+        out.push({id: r0.id, numero: r0.numero, type: r0.type, statut: r0.statut, message: r0.message, cree: r0.cree, maj: r0.maj, messages: msgs});
+      }
+      return json({demandes: out});
+    }
+    let ra = /^\/aide\/([A-Za-z0-9_\-]{10,30})\/message$/.exec(P);
+    if (ra && M === "POST") {
+      const b = await corps(req), d = await env.DB.prepare("SELECT id, suivi FROM demandes WHERE id = ?").bind(ra[1]).first();
+      if (!d || d.suivi !== b64u(await sha256(String(b.suivi || "")))) throw new Refus("Demande introuvable.", 404);
+      const texte = String(b.texte || "").trim().slice(0, 3000); if (!texte) throw new Refus("Message vide.");
+      await env.DB.batch([env.DB.prepare("INSERT INTO aide_messages (demande_id, de, texte, cree) VALUES (?, 'client', ?, ?)").bind(d.id, texte, maintenant()),
+        env.DB.prepare("UPDATE demandes SET statut = CASE WHEN statut = 'close' THEN 'recue' ELSE statut END, maj = ?, lu_admin = 0 WHERE id = ?").bind(maintenant(), d.id)]);
+      return json({ok: true});
+    }
+    throw new Refus("Adresse inconnue.", 404);
+  }
+
   // tout le reste demande d'être connecté
   const c = exiger(await moi(req, env));
+
+  /* --- mon compte : export de mes données (réversibilité) et suppression définitive */
+  if (P === "/compte/export" && M === "GET") {
+    const famille = c.famille_id ? await env.DB.prepare("SELECT nom, proprietaire, cree FROM familles WHERE id = ?").bind(c.famille_id).first() : null;
+    const rel = await relations(env, c);
+    const appareils = (await env.DB.prepare("SELECT nom, cree, vu FROM appareils WHERE compte_id = ?").bind(c.id).all()).results;
+    const partages = (await env.DB.prepare("SELECT id, nb, taille, cree, expire FROM partages WHERE de = ?").bind(c.id).all()).results;
+    const recus = (await env.DB.prepare("SELECT p.id, p.nb, p.cree, d.etat FROM destinataires d JOIN partages p ON p.id = d.partage_id WHERE d.compte_id = ?").bind(c.id).all()).results;
+    const liens = (await env.PARTAGES.list({prefix: `lu:${c.id}:`})).keys.length;
+    const demandes = (await env.DB.prepare("SELECT numero, type, statut, message, cree FROM demandes WHERE compte_id = ?").bind(c.id).all().catch(() => ({results: []}))).results;
+    return json({format: "Clic&Clap — export du compte", date: new Date().toISOString(),
+      note: "Les photos partagées sont chiffrées de bout en bout : le serveur ne peut pas les lire. Vos photos et albums restent sur vos appareils (voir l'export local).",
+      compte: {id: c.id, nom: c.nom, role: c.role, cree: c.cree}, famille: famille && {nom: famille.nom, proprietaire: famille.proprietaire === c.id, cree: famille.cree},
+      relations: rel.map(x => ({nom: x.nom, lien: x.lien})), appareils, partages_envoyes: partages, partages_recus: recus, liens_grands_parents: liens, demandes_assistance: demandes});
+  }
+  if (P === "/compte/supprimer" && M === "POST") {
+    const b = await corps(req);
+    if (b.confirmation !== "SUPPRIMER") throw new Refus("Confirmation manquante.");
+    const ids = [c.id, ...(await env.DB.prepare("SELECT id FROM comptes WHERE cree_par = ? AND role != 'principal'").bind(c.id).all()).results.map(x => x.id)];
+    for (const id of ids) await supprimerCompte(env, id);
+    return json({ok: true, supprimes: ids.length}, 200, {"Set-Cookie": "tp_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0"});
+  }
+
+  /* --- administration (SB CONSULTING) : suivi central des demandes d'assistance et FAQ */
+  if (P.startsWith("/admin")) {
+    await tablesAide(env);
+    const admins = (await env.PARTAGES.get("admin:comptes", "json")) || [];
+    if (P === "/admin/revendiquer" && M === "POST") {   // code à usage unique, créé par l'éditeur dans le stockage du serveur
+      const b = await corps(req), code = await env.PARTAGES.get("admin:code");
+      if (!code || String(b.code || "").trim().toUpperCase() !== code) throw new Refus("Code incorrect.", 403);
+      await env.PARTAGES.delete("admin:code");
+      if (!admins.includes(c.id)) admins.push(c.id);
+      await env.PARTAGES.put("admin:comptes", JSON.stringify(admins));
+      return json({ok: true});
+    }
+    if (!admins.includes(c.id)) throw new Refus("Réservé à l'administrateur.", 403);
+    if (P === "/admin/moi" && M === "GET") {
+      const n = await env.DB.prepare("SELECT COUNT(*) n FROM demandes WHERE statut IN ('recue','en_cours') OR lu_admin = 0").first();
+      return json({admin: true, ouvertes: n.n});
+    }
+    if (P === "/admin/demandes" && M === "GET") {
+      const st = url.searchParams.get("statut") || "ouvertes";
+      const w = st === "toutes" ? "1=1" : st === "ouvertes" ? "statut IN ('recue','en_cours') OR lu_admin = 0" : "statut = ?";
+      const q = env.DB.prepare(`SELECT d.id, d.numero, d.type, d.priorite, d.statut, d.message, d.contact, d.contexte, d.capture, d.cree, d.maj, d.lu_admin, c.nom compte FROM demandes d LEFT JOIN comptes c ON c.id = d.compte_id WHERE ${w}
+        ORDER BY CASE d.priorite WHEN 'haute' THEN 0 WHEN 'normale' THEN 1 ELSE 2 END, d.cree LIMIT 300`);
+      const L = (await (w.includes("?") ? q.bind(st) : q).all()).results;
+      return json({demandes: L});
+    }
+    let rd = /^\/admin\/demandes\/([A-Za-z0-9_\-]{10,30})(\/capture|\/repondre|\/maj)?$/.exec(P);
+    if (rd) {
+      const d = await env.DB.prepare("SELECT * FROM demandes WHERE id = ?").bind(rd[1]).first();
+      if (!d) throw new Refus("Demande introuvable.", 404);
+      if (!rd[2] && M === "GET") {
+        const msgs = (await env.DB.prepare("SELECT de, texte, cree FROM aide_messages WHERE demande_id = ? ORDER BY cree").bind(d.id).all()).results;
+        await env.DB.prepare("UPDATE demandes SET lu_admin = 1 WHERE id = ?").bind(d.id).run();
+        delete d.suivi; return json({demande: d, messages: msgs});
+      }
+      if (rd[2] === "/capture" && M === "GET") return json({capture: await env.PARTAGES.get(`aide:cap:${d.id}`)});
+      if (rd[2] === "/repondre" && M === "POST") {
+        const b = await corps(req), texte = String(b.texte || "").trim().slice(0, 5000); if (!texte) throw new Refus("Réponse vide.");
+        await env.DB.batch([env.DB.prepare("INSERT INTO aide_messages (demande_id, de, texte, cree) VALUES (?, 'equipe', ?, ?)").bind(d.id, texte, maintenant()),
+          env.DB.prepare("UPDATE demandes SET statut = ?, maj = ?, lu_admin = 1 WHERE id = ?").bind(b.cloturer ? "close" : "repondue", maintenant(), d.id)]);
+        return json({ok: true});
+      }
+      if (rd[2] === "/maj" && M === "POST") {
+        const b = await corps(req);
+        const statut = ["recue", "en_cours", "repondue", "close"].includes(b.statut) ? b.statut : d.statut;
+        const priorite = ["haute", "normale", "basse"].includes(b.priorite) ? b.priorite : d.priorite;
+        const type = ["bug", "question", "assistance", "suggestion"].includes(b.type) ? b.type : d.type;
+        await env.DB.prepare("UPDATE demandes SET statut = ?, priorite = ?, type = ?, maj = ? WHERE id = ?").bind(statut, priorite, type, maintenant(), d.id).run();
+        return json({ok: true});
+      }
+    }
+    if (P === "/admin/faq" && M === "POST") {   // FAQ enrichie à partir des questions récurrentes, après validation
+      const b = await corps(req, 256 * 1024);
+      const faq = (b.faq || []).slice(0, 200).map(x => ({q: String(x.q || "").slice(0, 300), r: String(x.r || "").slice(0, 4000)})).filter(x => x.q && x.r);
+      await env.PARTAGES.put("aide:faq", JSON.stringify(faq));
+      return json({ok: true, n: faq.length});
+    }
+    throw new Refus("Adresse inconnue.", 404);
+  }
 
   if (P === "/famille" && M === "POST") {
     if (c.famille_id) throw new Refus("Vous faites déjà partie d'une famille.");
@@ -558,6 +686,47 @@ async function api(req, env, url, ctx) {
   throw new Refus("Adresse inconnue.", 404);
 }
 
+let AIDE_PRETE = false;
+async function tablesAide(env) {
+  if (AIDE_PRETE) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS demandes (id TEXT PRIMARY KEY, numero TEXT NOT NULL, suivi TEXT NOT NULL, type TEXT NOT NULL, priorite TEXT NOT NULL, statut TEXT NOT NULL, message TEXT NOT NULL, contact TEXT, contexte TEXT, capture INTEGER NOT NULL DEFAULT 0, compte_id TEXT, cree INTEGER NOT NULL, maj INTEGER NOT NULL, lu_admin INTEGER NOT NULL DEFAULT 0)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS demandes_statut ON demandes(statut)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS aide_messages (demande_id TEXT NOT NULL, de TEXT NOT NULL, texte TEXT NOT NULL, cree INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS aide_messages_d ON aide_messages(demande_id)")]);
+  AIDE_PRETE = true;
+}
+async function supprimerCompte(env, id) {
+  const mes = (await env.DB.prepare("SELECT id FROM partages WHERE de = ?").bind(id).all()).results;
+  for (const p of mes) await supprimerPartage(env, p.id);
+  const liens = (await env.PARTAGES.list({prefix: `lu:${id}:`})).keys;
+  for (const k of liens) {
+    const lid = k.name.split(":")[2], L = await env.PARTAGES.get(`lien:${lid}`, "json");
+    if (L) for (let i = 0; i < L.fichiers.length; i++) for (let m = 0; m < L.fichiers[i].morceaux; m++) await env.PARTAGES.delete(`l:${lid}:${i}:${m}`);
+    await env.PARTAGES.delete(`lm:${lid}`); await env.PARTAGES.delete(`lien:${lid}`); await env.PARTAGES.delete(k.name);
+  }
+  const c = await env.DB.prepare("SELECT famille_id FROM comptes WHERE id = ?").bind(id).first();
+  if (c && c.famille_id) {
+    const f = await env.DB.prepare("SELECT proprietaire FROM familles WHERE id = ?").bind(c.famille_id).first();
+    if (f && f.proprietaire === id) {
+      const autre = await env.DB.prepare("SELECT id FROM comptes WHERE famille_id = ? AND id != ? AND role = 'principal' ORDER BY cree LIMIT 1").bind(c.famille_id, id).first()
+        || await env.DB.prepare("SELECT id FROM comptes WHERE famille_id = ? AND id != ? ORDER BY cree LIMIT 1").bind(c.famille_id, id).first();
+      if (autre) await env.DB.prepare("UPDATE familles SET proprietaire = ? WHERE id = ?").bind(autre.id, c.famille_id).run();
+      else await env.DB.prepare("DELETE FROM familles WHERE id = ?").bind(c.famille_id).run();
+    }
+  }
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM cles WHERE appareil_id IN (SELECT id FROM appareils WHERE compte_id = ?)").bind(id),
+    env.DB.prepare("DELETE FROM passkeys WHERE compte_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM sessions WHERE compte_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM appareils WHERE compte_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM contacts WHERE a = ? OR b = ?").bind(id, id),
+    env.DB.prepare("DELETE FROM destinataires WHERE compte_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM invitations WHERE de = ? OR cible = ?").bind(id, id),
+    env.DB.prepare("UPDATE comptes SET cree_par = NULL WHERE cree_par = ?").bind(id),
+    env.DB.prepare("DELETE FROM comptes WHERE id = ?").bind(id)]);
+  try { await env.DB.prepare("UPDATE demandes SET compte_id = NULL WHERE compte_id = ?").bind(id).run(); } catch (e) {}
+}
 async function peutLire(env, pid, compteId) {
   return !!(await env.DB.prepare("SELECT 1 FROM partages p WHERE p.id = ? AND p.expire > ? AND (p.de = ? OR EXISTS (SELECT 1 FROM destinataires d WHERE d.partage_id = p.id AND d.compte_id = ? AND d.etat != 'retire'))").bind(pid, maintenant(), compteId, compteId).first());
 }

@@ -16,3 +16,8 @@ CREATE TABLE IF NOT EXISTS fichiers (partage_id TEXT NOT NULL, idx INTEGER NOT N
 CREATE TABLE IF NOT EXISTS destinataires (partage_id TEXT NOT NULL, compte_id TEXT NOT NULL, etat TEXT NOT NULL DEFAULT 'nouveau', PRIMARY KEY (partage_id, compte_id));
 CREATE INDEX IF NOT EXISTS destinataires_compte ON destinataires(compte_id);
 CREATE TABLE IF NOT EXISTS cles (partage_id TEXT NOT NULL, appareil_id TEXT NOT NULL, eph TEXT NOT NULL, iv TEXT NOT NULL, ct TEXT NOT NULL, PRIMARY KEY (partage_id, appareil_id));
+-- Aide et assistance (créées aussi automatiquement par le serveur au premier usage)
+CREATE TABLE IF NOT EXISTS demandes (id TEXT PRIMARY KEY, numero TEXT NOT NULL, suivi TEXT NOT NULL, type TEXT NOT NULL, priorite TEXT NOT NULL, statut TEXT NOT NULL, message TEXT NOT NULL, contact TEXT, contexte TEXT, capture INTEGER NOT NULL DEFAULT 0, compte_id TEXT, cree INTEGER NOT NULL, maj INTEGER NOT NULL, lu_admin INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS demandes_statut ON demandes(statut);
+CREATE TABLE IF NOT EXISTS aide_messages (demande_id TEXT NOT NULL, de TEXT NOT NULL, texte TEXT NOT NULL, cree INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS aide_messages_d ON aide_messages(demande_id);

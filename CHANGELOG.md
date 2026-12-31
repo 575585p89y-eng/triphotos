@@ -1,0 +1,33 @@
+# Journal des versions de Clic&Clap
+
+## 1.5 (31/12/2026)
+- Menu ☰ : Paramètres et options (rubrique unique), Aide et assistance, Nouveautés, Mes données, Informations légales, À propos.
+- Assistance dans l'appli :
+  - bug, question, assistance technique ou suggestion, avec capture ;
+  - numéro de suivi, réponses visibles dans l'appli, envoi différé hors ligne ;
+  - pistes immédiates tirées de la FAQ.
+- Administration : suivi central des demandes (priorité, délais, statuts, réponses) et FAQ publiée depuis l'appli.
+- Présentation à la première ouverture : 6 écrans, peut être passée, reprise ou revue.
+- Export des données (JSON, Excel) et suppression du compte depuis l'appli.
+- Bandeau hors ligne.
+- Mentions légales, politique de confidentialité, CGU.
+- Mention de l'IA sur les albums proposés.
+- iPhone : verrouillage par Face ID (facultatif) et demande d'avis Apple après une réussite.
+- Accessibilité : contraste des textes discrets corrigé (WCAG AA), libellés pour lecteurs d'écran.
+
+## 1.4 (30/12/2026)
+- Retouches automatiques :
+  - « Générer toutes les retouches utiles », puis tout valider, tout refuser ou choisir une par une ;
+  - photos très sombres, contre-jour, netteté douce sur les photos un peu floues ;
+  - les photos HEIC de l'iPhone sont acceptées, et les retouches sont gardées dans l'appli iPhone.
+- Une photo sombre n'est plus prise pour une photo floue.
+
+## 1.3 (29/12/2026)
+- iPhone : le rangement continue appli quittée (tâche d'arrière-plan iOS 26, relais de nuit), avec une notification quand c'est prêt.
+
+## 1.2 (28/12/2026)
+- Gros imports fiables : délais par photo, tolérance aux photos illisibles, écran maintenu allumé, reprise automatique.
+- Téléchargements dans l'appli iPhone passés par le menu de partage.
+
+## 1.1 (décembre 2026)
+- Appli iPhone native (TestFlight), comptes Face ID, partage familial chiffré de bout en bout.

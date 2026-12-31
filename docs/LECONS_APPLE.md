@@ -43,3 +43,9 @@ Aide-mémoire tiré de la mise en ligne de Clic&Clap (décembre 2026).
   (identifiants qui commencent par l'identifiant de lot). Enregistrer les tâches au lancement de l'appli.
 - Fermer l'appli en la balayant vers le haut arrête tout : le dire à l'utilisateur.
 - Exemple : `ios/ClicClap/Preparateur.swift`.
+
+## Exigences Apple à prévoir dès le départ (vu sur Clic&Clap)
+- **Suppression du compte dans l'appli** : obligatoire dès qu'on peut créer un compte (règle 5.1.1(v)). Prévoir le bouton, la confirmation et l'effacement côté serveur.
+- **Demande d'avis** : `AppStore.requestReview(in: scene)` (StoreKit, iOS 16+). iOS l'affiche au plus 3 fois par an et jamais dans TestFlight. La déclencher après une réussite, jamais contre une récompense.
+- **Face ID pour verrouiller l'appli** : `LAContext().evaluatePolicy(.deviceOwnerAuthentication…)` (le code de l'iPhone sert de solution de secours). Le texte `NSFaceIDUsageDescription` doit citer tous les usages.
+- **Ancienne version de l'appli** : la page web doit toujours prévoir le cas où une commande native n'existe pas encore (« commande inconnue »), pour ne jamais bloquer l'utilisateur.
