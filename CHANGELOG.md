@@ -1,5 +1,9 @@
 # Journal des versions de Clic&Clap
 
+## 1.7 (31/12/2026)
+- Correction d'un plantage au démarrage de l'appli iPhone, environ 2 s après l'ouverture. Cause probable : la demande d'avis (`AppStore.requestReview`), déclenchée automatiquement par le rangement restauré au lancement. Elle est désormais désactivée sous TestFlight, différée à au moins 20 s, et seulement si l'appli est au premier plan sans fenêtre ouverte. Côté page, elle est coupée pour les appli 1.5 et 1.6.
+- Sécurisation obligatoire : Face ID (ou le code de l'iPhone) à la première ouverture, puis à chaque ouverture et au retour après le délai choisi. Si l'iPhone n'a pas de code, l'appli explique comment en créer un.
+
 ## 1.6 (31/12/2026)
 - « Mon année en film » : film photos et vidéos par défaut, plus « Spécial photos » et « Spécial vidéos ». Les extraits sont pris au cœur de chaque vidéo et placés dans l'ordre de l'année.
 - Appli iPhone : nouvelle commande native `extrait`, qui produit un extrait MP4 540p de quelques secondes, même pour une vidéo sur iCloud. Les vidéos entrent ainsi dans tous les films.

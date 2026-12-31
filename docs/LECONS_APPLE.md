@@ -49,3 +49,9 @@ Aide-mémoire tiré de la mise en ligne de Clic&Clap (décembre 2026).
 - **Demande d'avis** : `AppStore.requestReview(in: scene)` (StoreKit, iOS 16+). iOS l'affiche au plus 3 fois par an et jamais dans TestFlight. La déclencher après une réussite, jamais contre une récompense.
 - **Face ID pour verrouiller l'appli** : `LAContext().evaluatePolicy(.deviceOwnerAuthentication…)` (le code de l'iPhone sert de solution de secours). Le texte `NSFaceIDUsageDescription` doit citer tous les usages.
 - **Ancienne version de l'appli** : la page web doit toujours prévoir le cas où une commande native n'existe pas encore (« commande inconnue »), pour ne jamais bloquer l'utilisateur.
+
+## Plantage au démarrage dû à la demande d'avis (v1.5–1.6)
+- Ne jamais appeler `AppStore.requestReview` dans les premières secondes après l'ouverture, ni sous TestFlight, où elle ne s'affiche de toute façon pas. Il faut l'appeler sur le fil principal, avec la scène `foregroundActive` et aucune fenêtre présentée.
+- Une valeur écrite dans le localStorage de WKWebView juste avant un plantage peut être perdue. Un « une seule fois » stocké là peut donc se rejouer à chaque lancement et provoquer un plantage en boucle.
+- Toujours garder une commande coupable désactivable côté page (le site est servi en ligne). Ça corrige les appli déjà installées sans attendre une nouvelle version TestFlight.
+- Rapports de plantage TestFlight : le workflow `plantages.yml` les récupère via l'API App Store Connect (betaFeedbackCrashSubmissions), chiffrés car le dépôt est public. Ils n'existent que si le testeur a touché « Partager » après le plantage.

@@ -76,8 +76,13 @@ final class PontPhotos {
             return try await extrait(id: id, duree: duree)
         case "deverrouiller":   // verrouillage facultatif de l'appli : Face ID, Touch ID ou, à défaut, le code de l'iPhone
             return await deverrouiller(raison: (a["raison"] as? String) ?? "Déverrouiller Clic&Clap")
-        case "noter":   // demande d'avis Apple (au plus 3 affichages par an, décidés par iOS)
-            if let scene = presentateur?.view.window?.windowScene { AppStore.requestReview(in: scene) }
+        case "noter":   // demande d'avis Apple (au plus 3 affichages par an, décidés par iOS) ; rien sous TestFlight
+            if Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" { return false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                guard let scene = self?.presentateur?.view.window?.windowScene, scene.activationState == .foregroundActive,
+                      self?.presentateur?.presentedViewController == nil else { return }
+                AppStore.requestReview(in: scene)
+            }
             return true
         default:
             throw ErreurPont(message: "commande inconnue : \(cmd)")
@@ -296,7 +301,7 @@ final class PontPhotos {
         ctx.localizedCancelTitle = "Annuler"
         var err: NSError?
         guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else {
-            return ["ok": false, "erreur": "Aucun code ni Face ID n'est configuré sur cet iPhone."]
+            return ["ok": false, "sansCode": true, "erreur": "Aucun code ni Face ID n'est configuré sur cet iPhone."]
         }
         do {
             let ok = try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: raison)

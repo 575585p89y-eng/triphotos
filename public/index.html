@@ -581,6 +581,8 @@ main{padding-top:max(28px,calc(env(safe-area-inset-top) + 56px))}
 .ia-mention{font-size:13px;color:#475569}
 @media (orientation:landscape) and (min-width:900px){#cc-menu aside{width:min(520px,45vw)}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.cc-v-txt{max-width:340px;margin:0 auto 18px;line-height:1.45;color:#cbd5e1}.cc-verrou .cc-res{margin-top:14px;color:#fde68a;max-width:340px}
+.cc-verrou .cc-dev{background:#2563eb!important;color:#fff!important;border:0!important;padding:15px 26px!important;border-radius:14px!important;font-size:17px!important;font-weight:600}
 </style>
 </head>
 <body>
@@ -7570,8 +7572,9 @@ const floueRattrapable = p => !!p.floue && !p.floueManuel && !p.doublonDe && net
 
 /* ================================================================ Menu ☰ : paramètres, aide et assistance, nouveautés, informations légales, mes données
    (référentiel de développement SB CONSULTING) */
-const CC_VERSION = "1.6";
+const CC_VERSION = "1.7";
 const CC_NOTES = [
+  ["1.7", "31 décembre 2026", ["Clic&Clap est maintenant protégé par Face ID (ou le code de l'iPhone) à chaque ouverture : c'est obligatoire", "Correction : l'appli iPhone ne se ferme plus toute seule au démarrage"]],
   ["1.6", "31 décembre 2026", ["« Mon année en film » avec vos vidéos : un film photos et vidéos, ou au choix spécial photos ou spécial vidéos (Mon monde → Mon bilan de l'année)", "Dans l'appli iPhone, vos vidéos (même sur iCloud) entrent aussi dans les films de voyage", "Le bilan de l'année compte vos vidéos, même pour une année sans photos"]],
   ["1.5", "31 décembre 2026", ["Nouveau menu ☰ : paramètres, aide et assistance, nouveautés, informations légales", "Écrivez-nous depuis l'appli (bug, question, suggestion) avec une capture, et suivez la réponse", "Présentation de l'appli à la première ouverture, à revoir quand vous voulez", "Export de vos données et suppression de votre compte en quelques clics", "Indication claire quand vous êtes hors ligne", "Sur iPhone : verrouillage de l'appli par Face ID (facultatif)"]],
   ["1.4", "30 décembre 2026", ["Retouches automatiques : « Générer toutes les retouches utiles », puis tout valider ou une par une", "Photos très sombres, contre-jour et photos un peu floues corrigées naturellement", "Les retouches validées sont gardées dans l'appli iPhone"]],
@@ -7670,9 +7673,9 @@ function ccVueParams(Z) {
       <label class="cc-opt"><input type="checkbox" data-o="fete" ${o.fete ? "checked" : ""}> 🎉 Animations de fête (confettis, badges)</label>
       <label class="cc-opt"><input type="checkbox" data-o="nouveautes" ${o.nouveautes ? "checked" : ""}> 🆕 M'avertir des nouveautés après une mise à jour</label>
       <label class="cc-opt"><input type="checkbox" data-o="horsLigne" ${o.horsLigne ? "checked" : ""}> 📴 Afficher un bandeau quand je suis hors ligne</label>`)
-    + (NATIF ? ccSec("🔒 Sécurité", `<label class="cc-opt"><input type="checkbox" data-o="verrou" ${o.verrou ? "checked" : ""}> Verrouiller Clic&Clap avec Face ID (ou le code de l'iPhone)</label>
+    + (NATIF ? ccSec("🔒 Sécurité", `<p class="cc-opt">✅ Clic&Clap est protégé par Face ID (ou le code de l'iPhone) à chaque ouverture. Cette protection est obligatoire.</p>
       <label class="cc-opt">Verrouiller après <select data-o="verrouDelai">${[1, 5, 15, 60].map(m => `<option value="${m}" ${o.verrouDelai === m ? "selected" : ""}>${m < 60 ? m + " min" : "1 heure"}</option>`).join("")}</select> sans utilisation</label>
-      <p class="sub cc-petit">Utile si d'autres personnes se servent de votre iPhone. Le partage, lui, est toujours protégé par Face ID et chiffré : ce n'est pas désactivable.</p>`) : "")
+      <p class="sub cc-petit">Personne d'autre que vous ne peut ouvrir vos photos, même avec votre iPhone déverrouillé. Le partage, lui, est toujours protégé par Face ID et chiffré : ce n'est pas désactivable.</p>`) : "")
     + ccSec("👤 Compte et profil", ccEnLigneServeur() ? `<p class="sub">Prénom, famille, appareils et sous-comptes : </p><button type="button" class="btn cc-compte">Ouvrir mon compte</button>` : `<p class="sub">Les comptes et le partage sont disponibles dans la version en ligne et dans l'appli iPhone.</p>`)
     + ccSec("🧭 Présentation", `<button type="button" class="btn cc-decouv">Revoir la présentation de l'appli</button>`);
   const zone = Z.querySelector(".cc-params-zone"), st = document.querySelector("#cc-menu .cc-params-stock");
@@ -7686,7 +7689,7 @@ function ccVueParams(Z) {
   const c = Z.querySelector(".cc-compte"); if (c) c.onclick = () => { ccFermer(); tpOuvrir("compte"); };
   Z.querySelector(".cc-decouv").onclick = () => { ccFermer(); ccDecouverte(true); };
 }
-function ccOptions() { return {fete: true, nouveautes: true, horsLigne: true, verrou: false, verrouDelai: 5, ...ccLS.get("cc-options", {})}; }
+function ccOptions() { const o = {fete: true, nouveautes: true, horsLigne: true, verrouDelai: 5, ...ccLS.get("cc-options", {})}; o.verrou = !!NATIF; return o; }
 
 /* ---------------------------------------------------------------- Aide et assistance */
 function ccVueAide(Z) {
@@ -8042,14 +8045,21 @@ async function ccTesterVerrou(case_) {
 }
 async function ccVerrouiller() {
   if (CC_VERROUILLE) return; CC_VERROUILLE = true;
+  const premiere = !ccLS.get("cc-securise", false);
   const d = document.createElement("div"); d.className = "cc-verrou";
-  d.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="cc-v-t"><p class="cc-gros" aria-hidden="true">🔒</p><h2 id="cc-v-t">Clic&Clap est verrouillé</h2><button type="button" class="btn prim cc-dev">Déverrouiller avec Face ID</button><p class="cc-res" role="status"></p></div>`;
+  d.innerHTML = premiere
+    ? `<div role="dialog" aria-modal="true" aria-labelledby="cc-v-t"><p class="cc-gros" aria-hidden="true">🛡️</p><h2 id="cc-v-t">Sécurisez Clic&Clap</h2><p class="cc-v-txt">Vos photos sont personnelles : Clic&Clap s'ouvrira uniquement avec votre Face ID (ou le code de votre iPhone). C'est obligatoire, et ça ne prend qu'une seconde.</p><button type="button" class="btn prim cc-dev">🔒 Sécuriser avec Face ID</button><p class="cc-res" role="status"></p></div>`
+    : `<div role="dialog" aria-modal="true" aria-labelledby="cc-v-t"><p class="cc-gros" aria-hidden="true">🔒</p><h2 id="cc-v-t">Clic&Clap est verrouillé</h2><button type="button" class="btn prim cc-dev">Déverrouiller avec Face ID</button><p class="cc-res" role="status"></p></div>`;
   document.body.appendChild(d);
+  const res = d.querySelector(".cc-res");
   const essayer = async () => {
-    try { const r = await natif("deverrouiller", {raison: "Déverrouiller Clic&Clap"}); if (r && r.ok) { d.remove(); CC_VERROUILLE = false; return; } d.querySelector(".cc-res").textContent = "Non confirmé. Réessayez."; }
-    catch (e) { if (/inconnue/.test(String(e.message || e))) { d.remove(); CC_VERROUILLE = false; } else d.querySelector(".cc-res").textContent = "Non confirmé. Réessayez."; }
+    try {
+      const r = await natif("deverrouiller", {raison: premiere ? "Sécuriser l'accès à vos photos" : "Déverrouiller Clic&Clap"});
+      if (r && r.ok) { ccLS.set("cc-securise", true); d.remove(); CC_VERROUILLE = false; return; }
+      res.textContent = r && r.sansCode ? "Votre iPhone n'a ni Face ID ni code. Ouvrez Réglages → Face ID et code, choisissez un code, puis revenez ici." : "Non confirmé. Réessayez.";
+    } catch (e) { if (/inconnue/.test(String(e.message || e))) { d.remove(); CC_VERROUILLE = false; } else res.textContent = "Non confirmé. Réessayez."; }
   };
-  d.querySelector(".cc-dev").onclick = essayer; essayer();
+  d.querySelector(".cc-dev").onclick = essayer; setTimeout(essayer, 300);
 }
 function ccInstallerVerrou() {
   if (!NATIF) return;
@@ -8058,24 +8068,25 @@ function ccInstallerVerrou() {
     if (document.hidden) CC_CACHE_DEPUIS = Date.now();
     else if (CC_CACHE_DEPUIS && Date.now() - CC_CACHE_DEPUIS > o.verrouDelai * 60000) ccVerrouiller();
   });
-  if (ccOptions().verrou) ccVerrouiller();
+  if (ccOptions().verrou && !GP_LIEN_ACTIF()) ccVerrouiller();
 }
 
 /* ---------------------------------------------------------------- Demande d'avis (store), après une réussite, sans contrepartie */
+function ccNatifVersion() { const v = (window.CLICCLAP_NATIF && CLICCLAP_NATIF.version) || "0"; const [a, b] = v.split(".").map(Number); return (a || 0) + (b || 0) / 100; }
 async function ccReussite(quoi) {
-  if (!NATIF) return;
+  if (!NATIF || ccNatifVersion() < 1.07) return;   // les versions 1.5 et 1.6 de l'appli plantaient sur la demande d'avis
   const s = ccLS.get("cc-reussites", {n: 0, demande: null}); s.n++; ccLS.set("cc-reussites", s);
   const an = 365 * 86400000;
   if (s.n >= 2 && (!s.demande || Date.now() - s.demande > an / 3)) {
     s.demande = Date.now(); ccLS.set("cc-reussites", s);
-    setTimeout(() => { try { natif("noter").catch(() => {}); } catch (e) {} }, 2500);
+    setTimeout(() => { if (!document.hidden && !CC_VERROUILLE && !document.querySelector(".cc-decouv-fond")) try { natif("noter").catch(() => {}); } catch (e) {} }, 20000);
   }
 }
 
 /* ---------------------------------------------------------------- Démarrage */
 function ccDemarrer() {
   ccInstaller(); ccHorsLigne(); ccInstallerVerrou();
-  setTimeout(() => ccDecouverte(false), 900);
+  const decouv = () => { if (CC_VERROUILLE) setTimeout(decouv, 700); else ccDecouverte(false); }; setTimeout(decouv, 900);
   // nouveautés après une mise à jour (une seule fois)
   const vu = ccLS.get("cc-vu-version", null);
   if (vu == null) ccLS.set("cc-vu-version", ccLS.get("cc-decouverte", {}).fini ? "1.4" : CC_VERSION);
@@ -8086,7 +8097,7 @@ function ccDemarrer() {
   setTimeout(suivre, 4000); setInterval(() => { if (navigator.onLine) { ccSuivre().catch(() => {}); if (CC.admin) ccVerifierAdmin(); } }, 300000);
   // une réussite = un rangement terminé avec des albums
   const a0 = window.analyser;
-  if (typeof a0 === "function") window.analyser = analyser = async function (...x) { const r = await a0.apply(this, x); try { if (ETAT && ETAT.vue && ETAT.vue.albums && ETAT.vue.albums.length) ccReussite("rangement"); } catch (e) {} return r; };
+  if (typeof a0 === "function") window.analyser = analyser = async function (...x) { const r = await a0.apply(this, x); try { if (ETAT && ETAT.vue && ETAT.vue.albums && ETAT.vue.albums.length && performance.now() > 60000) ccReussite("rangement"); } catch (e) {} return r; };
 }
 // animations de fête désactivables
 { const c0 = confettis; confettis = function () { if (ccOptions().fete) return c0.apply(this, arguments); }; }
