@@ -61,4 +61,4 @@ def nettoyer():
         try: api("DELETE", chemin)
         except Exception as e: print("nettoyage :", e)
 
-{"prepare": prepare, "nettoyer": nettoyer}[sys.argv[1]]()
+if __name__ == "__main__": {"prepare": prepare, "nettoyer": nettoyer}[sys.argv[1]]()
