@@ -6830,29 +6830,35 @@ async function filmAlbum(a, humeur = Math.floor(Math.random() * 3)) {
   const AC = window.AudioContext || window.webkitAudioContext, ac = AC ? new AC() : null;   // créé pendant le clic (obligatoire sur iPhone)
   try {
     if (!window.MediaRecorder || !cv.captureStream) throw new Error("Cet appareil ne sait pas encore enregistrer de vidéo depuis l'appli. Mettez à jour iOS, ou essayez sur ordinateur.");
-    const photos = filmChoisir(a, 18);
-    if (photos.length < 3) throw new Error("Il faut au moins 3 photos nettes pour faire un film.");
+    const mode = a.mode || "mixte", nbVidMax = mode === "photos" ? 0 : mode === "videos" ? 12 : a.annee ? 5 : 3;
+    const photos = mode === "videos" ? [] : filmChoisir(a, mode === "mixte" && a.annee ? 15 : 18);
+    if (mode !== "videos" && photos.length < 3) throw new Error("Il faut au moins 3 photos nettes pour faire un film.");
     const imgs = [];
     for (const [i, p] of photos.entries()) {
       if (annule) return;
       try { const bm = await decoder(p.file, 1280); imgs.push({p, bm, flou: filmFlou(bm)}); } catch (e) {}
       etat.textContent = `Préparation des photos… ${i + 1} / ${photos.length}`;
     }
-    const vids = [];
-    if (ETAT.videos) for (const v of ETAT.videos.filter(v => a.groupe && v.groupe === a.groupe && !v.live && v.file && !v.file._leger && (v.duree || 0) >= 3).slice(0, 3)) {
-      try { const el = document.createElement("video"); el.muted = true; el.playsInline = true; el.src = URL.createObjectURL(v.file); await new Promise((ok, ko) => { el.onloadeddata = ok; el.onerror = ko; setTimeout(ko, 6000); }); vids.push({p: v, el}); } catch (e) {}
+    const vids = nbVidMax ? await filmPreparerVideos(a, nbVidMax, etat, () => annule) : [];
+    if (annule) { vids.forEach(v => URL.revokeObjectURL(v.el.src)); return; }
+    if (mode === "videos" && vids.length < 2) throw new Error("Il faut au moins 2 vidéos lisibles pour ce film." + (NATIF ? " Vérifiez que l'appli est à jour (TestFlight) et que l'iPhone est connecté si vos vidéos sont sur iCloud." : ""));
+    if (!imgs.length && vids.length) {   // spécial vidéos : l'image du titre vient de la première vidéo
+      const v0 = vids[0], c = document.createElement("canvas"); c.width = v0.el.videoWidth || 720; c.height = v0.el.videoHeight || 1280;
+      c.getContext("2d").drawImage(v0.el, 0, 0, c.width, c.height); imgs.push({p: v0.p, bm: c, flou: filmFlou(c), titreSeul: true});
     }
     const lieux = lieuxCarte(a.photos).sort((u, w) => Math.min(...u.photos.map(q => q.date)) - Math.min(...w.photos.map(q => q.date)));
     const carte = lieux.length >= 2 ? await filmCarte(lieux.slice(0, 12).map(l => ({lat: l.lat, lon: l.lon, nom: l.nom}))) : null;
     // le scénario
     const plans = [{type: "titre", d: 3.4}];
     if (carte) plans.push({type: "carte", d: 5});
-    const suite = imgs.map(im => ({type: "photo", d: 2.6, im}));
-    vids.forEach((v, i) => suite.splice(Math.min(suite.length, Math.round((i + 1) * suite.length / (vids.length + 1)) + i), 0, {type: "video", d: 3.2, v}));
+    const suite = imgs.filter(im => !im.titreSeul).map(im => ({type: "photo", d: 2.6, im}));
+    vids.sort((u, w) => u.p.date - w.p.date);
+    vids.forEach((v, i) => suite.splice(Math.min(suite.length, Math.round((i + 1) * (suite.length - i) / (vids.length + 1)) + i), 0, {type: "video", d: mode === "videos" ? Math.min(5.2, Math.max(2.5, v.dur - 0.3)) : Math.min(3.6, Math.max(2.4, v.dur - 0.3)), v}));
+    if (a.annee) suite.sort((u, w) => (u.type === "photo" ? u.im.p.date : u.v.p.date) - (w.type === "photo" ? w.im.p.date : w.v.p.date));
     plans.push(...suite, {type: "fin", d: 4});
     let t = 0; for (const pl of plans) { pl.t0 = t; t += pl.d; }
     const total = t;
-    const debut = Math.min(...a.photos.map(p => +p.date)), fin = Math.max(...a.photos.map(p => +p.date));
+    const srcDates = a.photos.length ? a.photos : vids.map(v => v.p), debut = Math.min(...srcDates.map(p => +p.date)), fin = Math.max(...srcDates.map(p => +p.date));
     const jours = Math.max(1, Math.round((new Date(fin).setHours(0, 0, 0, 0) - new Date(debut).setHours(0, 0, 0, 0)) / 864e5) + 1);
     const pays = new Set(lieux.map(l => l.pays).filter(Boolean));
     const titre = a.titre || "Nos souvenirs";
@@ -6915,7 +6921,7 @@ async function filmAlbum(a, humeur = Math.floor(Math.random() * 3)) {
         const nouveauJour = !(prec && (prec.type === "photo" || prec.type === "video")) || legende(prec.type === "photo" ? prec.im.p : prec.v.p) !== lg;
         if (nouveauJour) etiquette(lg, alpha * filmEase(tl / 0.4) * (1 - filmEase((tl - pl.d + 0.4) / 0.4)));
       } else if (pl.type === "video") {
-        const el = pl.v.el; if (el.paused && tl < pl.d - 0.3) { el.currentTime = Math.min(1, (pl.v.p.duree || 3) / 4); el.play().catch(() => {}); }
+        const el = pl.v.el; if (el.paused && tl < pl.d - 0.3) { el.currentTime = pl.v.debut != null ? pl.v.debut : Math.min(1, (pl.v.p.duree || 3) / 4); el.play().catch(() => {}); }
         if (tl >= pl.d - 0.3) el.pause();
         if (!pl.v.flou) { const c = document.createElement("canvas"); c.width = 27; c.height = 48; c.getContext("2d").drawImage(el, 0, 0, 27, 48); pl.v.flou = c; }
         dessinerImage(el, pl.v.flou, tl, pl.d, plans.indexOf(pl), alpha);
@@ -7082,7 +7088,7 @@ function bilanAnnee(S, an) {
 }
 async function rendreMonde() {
   const Z = $("#vue-monde"), S = statsJeu(); if (!Z || !S) return;
-  const ans = [...new Set(S.photos.map(p => new Date(p.date).getFullYear()))].sort((a, b) => b - a);
+  const ans = [...new Set([...S.photos, ...(ETAT.videos || []).filter(v => pourVideos(v) && !v.live)].map(p => new Date(p.date).getFullYear()))].filter(y => y > 1990).sort((a, b) => b - a);
   const B = badgesJeu(S), nOk = B.filter(b => b.ok).length;
   Z.innerHTML = `<section class="bloc"><h2>🌍 Ma carte du monde à gratter</h2><p class="sub">Chaque pays où vous avez pris une photo se dévoile. Les nouveaux pays se grattent sous vos yeux !</p>
     <canvas id="cv-gratter" width="1400" height="560"></canvas><p class="gratte-score"></p>
@@ -7095,8 +7101,11 @@ async function rendreMonde() {
     $("#bilan").innerHTML = `<div class="bilan-chiffres"><div><b>${nf(b.L.length)}</b><small>photos</small></div><div><b>${b.voy.length}</b><small>voyage${b.voy.length > 1 ? "s" : ""}</small></div><div><b>${b.pays.size}</b><small>pays</small></div>${b.top ? `<div><b>${esc(b.top[0])}</b><small>lieu le plus photographié</small></div>` : ""}</div>
       <div class="bilan-mois">${b.parMois.map((n, i) => `<div title="${nf(n)} photos"><span style="height:${Math.round(100 * n / mx)}%"${i === b.mMax ? ' class="max"' : ""}></span><small>${MOIS[i]}</small></div>`).join("")}</div>
       ${b.voy.length ? `<p>✈️ ${b.voy.map(g => esc(g.titre.replace(/^Voyage · /, ""))).join(" · ")}</p>` : ""}
-      ${b.L.filter(p => !p.video).length >= 5 ? `<div class="actions"><button class="btn prim film-annee">🎬 Mon année ${an} en film</button></div>` : ""}`;
-    const fb = $("#bilan .film-annee"); if (fb) fb.onclick = () => filmAlbum({titre: `Mon année ${an}`, photos: b.L.filter(pourAlbums), groupe: null, annee: an});
+      ${(() => { const nP = b.L.filter(p => !p.video).length, nV = nbVideosAnnee(an); if (nP < 5 && nV < 2) return "";
+        return `<h3 class="film-titre-annee">🎬 Mon année ${an} en film</h3><div class="actions film-choix">${nP >= 5 ? `<button class="btn prim film-annee" data-m="mixte">🎬 ${nV ? "Photos et vidéos" : "Créer le film"}</button>` : ""}${nP >= 5 && nV ? `<button class="btn film-annee" data-m="photos">📷 Spécial photos</button>` : ""}${nV >= 2 ? `<button class="btn film-annee" data-m="videos">🎥 Spécial vidéos (${nV})</button>` : ""}</div>
+        <p class="sub">${nV ? `Le film « Photos et vidéos » mêle vos plus belles photos et des extraits de ${Math.min(nV, 5)} vidéos, dans l'ordre de l'année. « Spécial vidéos » enchaîne les meilleurs moments filmés.` : "Aucune vidéo cette année : le film est fait avec vos plus belles photos."} Musique originale, prêt à partager.</p>`; })()}`;
+    if (nbVideosAnnee(an)) { const ch = $("#bilan .bilan-chiffres"); if (ch) ch.insertAdjacentHTML("beforeend", `<div><b>${nf(nbVideosAnnee(an))}</b><small>vidéo${nbVideosAnnee(an) > 1 ? "s" : ""}</small></div>`); }
+    $("#bilan").querySelectorAll(".film-annee").forEach(fb => fb.onclick = () => filmAlbum({titre: fb.dataset.m === "videos" ? `Mon année ${an} en vidéos` : `Mon année ${an}`, photos: b.L.filter(pourAlbums), groupe: null, annee: an, mode: fb.dataset.m}));
   };
   Z.querySelectorAll(".bilan-ans .btn").forEach(x => x.onclick = () => montrerBilan(+x.dataset.an));
   if (ans.length) montrerBilan(ans[0]);
@@ -7561,8 +7570,9 @@ const floueRattrapable = p => !!p.floue && !p.floueManuel && !p.doublonDe && net
 
 /* ================================================================ Menu ☰ : paramètres, aide et assistance, nouveautés, informations légales, mes données
    (référentiel de développement SB CONSULTING) */
-const CC_VERSION = "1.5";
+const CC_VERSION = "1.6";
 const CC_NOTES = [
+  ["1.6", "31 décembre 2026", ["« Mon année en film » avec vos vidéos : un film photos et vidéos, ou au choix spécial photos ou spécial vidéos (Mon monde → Mon bilan de l'année)", "Dans l'appli iPhone, vos vidéos (même sur iCloud) entrent aussi dans les films de voyage", "Le bilan de l'année compte vos vidéos, même pour une année sans photos"]],
   ["1.5", "31 décembre 2026", ["Nouveau menu ☰ : paramètres, aide et assistance, nouveautés, informations légales", "Écrivez-nous depuis l'appli (bug, question, suggestion) avec une capture, et suivez la réponse", "Présentation de l'appli à la première ouverture, à revoir quand vous voulez", "Export de vos données et suppression de votre compte en quelques clics", "Indication claire quand vous êtes hors ligne", "Sur iPhone : verrouillage de l'appli par Face ID (facultatif)"]],
   ["1.4", "30 décembre 2026", ["Retouches automatiques : « Générer toutes les retouches utiles », puis tout valider ou une par une", "Photos très sombres, contre-jour et photos un peu floues corrigées naturellement", "Les retouches validées sont gardées dans l'appli iPhone"]],
   ["1.3", "29 décembre 2026", ["Sur iPhone : le rangement des photos continue quand vous quittez l'appli", "Notification quand vos photos sont prêtes"]],
@@ -8081,6 +8091,49 @@ function ccDemarrer() {
 // animations de fête désactivables
 { const c0 = confettis; confettis = function () { if (ccOptions().fete) return c0.apply(this, arguments); }; }
 ccDemarrer();
+
+/* ================================================================ Films souvenirs avec vidéos (mixte, spécial photos, spécial vidéos) */
+function filmChoisirVideos(a, n) {
+  const ok = (ETAT.videos || []).filter(v => pourVideos(v) && !v.live && v.file && (v.duree || 0) >= 2.5
+    && (a.annee ? new Date(v.date).getFullYear() === a.annee : (a.groupe && v.groupe === a.groupe))
+    && (!v.file._leger || (NATIF && v.file._natif))).sort((x, y) => x.date - y.date);
+  if (ok.length <= n) return ok;
+  const res = [];
+  for (let i = 0; i < n; i++) {
+    const seg = ok.slice(Math.floor(i * ok.length / n), Math.floor((i + 1) * ok.length / n));
+    seg.sort((x, y) => (FAVORIS.has(idPhoto(y)) - FAVORIS.has(idPhoto(x))) || ((y.duree || 0) - (x.duree || 0)));
+    res.push(seg[0]);
+  }
+  return res;
+}
+async function filmChargerVideo(v, mode) {
+  let src, debut = null;
+  if (v.file._leger && v.file._natif) {   // appli iPhone : un court extrait préparé par l'iPhone (même si la vidéo est sur iCloud)
+    const r = await Promise.race([natif("extrait", {id: v.file._natif, duree: mode === "videos" ? 5.5 : 4}), new Promise((_, ko) => setTimeout(() => ko(new Error("délai dépassé")), 90000))]);
+    src = URL.createObjectURL(await (await fetch("data:video/mp4;base64," + r.b64)).blob()); debut = 0.1;
+  } else {
+    src = URL.createObjectURL(v.file);
+    const d = v.duree || 5; debut = mode === "videos" ? Math.max(0, Math.min(d * 0.3, d - 5.5)) : null;
+  }
+  const el = document.createElement("video"); el.muted = true; el.playsInline = true; el.preload = "auto"; el.src = src;
+  try {
+    await new Promise((ok, ko) => { el.onloadeddata = ok; el.onerror = ko; setTimeout(ko, 8000); });
+    if (debut) { el.currentTime = debut; await new Promise(ok => { el.onseeked = ok; setTimeout(ok, 2000); }); }
+  } catch (e) { URL.revokeObjectURL(src); throw e || new Error("vidéo illisible"); }
+  const dur = isFinite(el.duration) && el.duration > 0 ? el.duration - (debut || 0) : 4;
+  return {p: v, el, debut, dur};
+}
+async function filmPreparerVideos(a, n, etat, annule) {
+  const L = filmChoisirVideos(a, n), out = []; let ancienne = false;
+  for (const [i, v] of L.entries()) {
+    if (annule()) break;
+    etat.textContent = `Préparation des vidéos… ${i + 1} / ${L.length}`;
+    try { out.push(await filmChargerVideo(v, a.mode)); } catch (e) { if (/inconnue/.test(String(e && e.message || e))) { ancienne = true; break; } }
+  }
+  if (ancienne) avis("📲 Installez la dernière version de l'appli (TestFlight) pour mettre vos vidéos dans les films.");
+  return out;
+}
+const nbVideosAnnee = an => (ETAT.videos || []).filter(v => pourVideos(v) && !v.live && (v.duree || 0) >= 2.5 && new Date(v.date).getFullYear() === an && v.file && (!v.file._leger || (NATIF && v.file._natif))).length;
 </script>
 </body>
 </html>

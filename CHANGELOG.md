@@ -1,5 +1,10 @@
 # Journal des versions de Clic&Clap
 
+## 1.6 (31/12/2026)
+- « Mon année en film » : film photos et vidéos par défaut, plus « Spécial photos » et « Spécial vidéos ». Les extraits sont pris au cœur de chaque vidéo et placés dans l'ordre de l'année.
+- Appli iPhone : nouvelle commande native `extrait`, qui produit un extrait MP4 540p de quelques secondes, même pour une vidéo sur iCloud. Les vidéos entrent ainsi dans tous les films.
+- Le bilan de l'année compte les vidéos, et une année sans photo mais avec des vidéos apparaît aussi.
+
 ## 1.5 (31/12/2026)
 - Menu ☰ : Paramètres et options (rubrique unique), Aide et assistance, Nouveautés, Mes données, Informations légales, À propos.
 - Assistance dans l'appli :

@@ -70,6 +70,10 @@ final class PontPhotos {
         case "partager":
             partager(texte: a["texte"] as? String, url: a["url"] as? String)
             return true
+        case "extrait":   // court extrait d'une vidéo (MP4 540p), pour les films souvenirs
+            guard let id = a["id"] as? String else { throw ErreurPont(message: "id manquant") }
+            let duree = min(8, max(2, (a["duree"] as? NSNumber)?.doubleValue ?? 4))
+            return try await extrait(id: id, duree: duree)
         case "deverrouiller":   // verrouillage facultatif de l'appli : Face ID, Touch ID ou, à défaut, le code de l'iPhone
             return await deverrouiller(raison: (a["raison"] as? String) ?? "Déverrouiller Clic&Clap")
         case "noter":   // demande d'avis Apple (au plus 3 affichages par an, décidés par iOS)
@@ -218,6 +222,33 @@ final class PontPhotos {
         let lecteur = AVPlayerViewController()
         lecteur.player = AVPlayer(playerItem: item)
         presentateur?.present(lecteur, animated: true) { lecteur.player?.play() }
+    }
+
+    // ----------------------------------------------------------------- extrait vidéo pour les films (quelques secondes, petite taille)
+    private func extrait(id: String, duree: Double) async throws -> [String: Any] {
+        let a = try asset(id)
+        guard a.mediaType == .video else { throw ErreurPont(message: "ce n'est pas une vidéo") }
+        let o = PHVideoRequestOptions()
+        o.isNetworkAccessAllowed = true
+        o.deliveryMode = .mediumQualityFormat
+        let session: AVAssetExportSession = try await withCheckedThrowingContinuation { k in
+            PHImageManager.default().requestExportSession(forVideo: a, options: o, exportPreset: AVAssetExportPreset960x540) { s, info in
+                if let s = s { k.resume(returning: s) }
+                else { k.resume(throwing: ErreurPont(message: (info?[PHImageErrorKey] as? Error)?.localizedDescription ?? "vidéo illisible")) }
+            }
+        }
+        let total = a.duration, d = min(duree, max(1, total))
+        let debut = max(0, min(total * 0.3, total - d))   // un moment au cœur de la vidéo, pas le tout début
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("extrait-\(UUID().uuidString).mp4")
+        session.outputURL = url
+        session.outputFileType = .mp4
+        session.shouldOptimizeForNetworkUse = true
+        session.timeRange = CMTimeRange(start: CMTime(seconds: debut, preferredTimescale: 600), duration: CMTime(seconds: d, preferredTimescale: 600))
+        await withCheckedContinuation { (k: CheckedContinuation<Void, Never>) in session.exportAsynchronously { k.resume() } }
+        defer { try? FileManager.default.removeItem(at: url) }
+        guard session.status == .completed else { throw ErreurPont(message: session.error?.localizedDescription ?? "extrait impossible") }
+        let data = try Data(contentsOf: url)
+        return ["b64": data.base64EncodedString(), "duree": d]
     }
 
     // ----------------------------------------------------------------- suppression (l'iPhone demande confirmation ; « Supprimés récemment » 30 jours)
