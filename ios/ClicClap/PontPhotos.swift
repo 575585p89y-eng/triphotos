@@ -4,6 +4,8 @@ import PhotosUI
 import AVKit
 import ImageIO
 import UniformTypeIdentifiers
+import LocalAuthentication
+import StoreKit
 
 struct ErreurPont: LocalizedError {
     let message: String
@@ -67,6 +69,11 @@ final class PontPhotos {
             return true
         case "partager":
             partager(texte: a["texte"] as? String, url: a["url"] as? String)
+            return true
+        case "deverrouiller":   // verrouillage facultatif de l'appli : Face ID, Touch ID ou, à défaut, le code de l'iPhone
+            return await deverrouiller(raison: (a["raison"] as? String) ?? "Déverrouiller Clic&Clap")
+        case "noter":   // demande d'avis Apple (au plus 3 affichages par an, décidés par iOS)
+            if let scene = presentateur?.view.window?.windowScene { AppStore.requestReview(in: scene) }
             return true
         default:
             throw ErreurPont(message: "commande inconnue : \(cmd)")
@@ -251,6 +258,21 @@ final class PontPhotos {
         a.popoverPresentationController?.sourceView = p.view
         a.popoverPresentationController?.sourceRect = CGRect(x: p.view.bounds.midX, y: p.view.bounds.midY, width: 1, height: 1)
         p.present(a, animated: true)
+    }
+
+    private func deverrouiller(raison: String) async -> [String: Any] {
+        let ctx = LAContext()
+        ctx.localizedCancelTitle = "Annuler"
+        var err: NSError?
+        guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else {
+            return ["ok": false, "erreur": "Aucun code ni Face ID n'est configuré sur cet iPhone."]
+        }
+        do {
+            let ok = try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: raison)
+            return ["ok": ok]
+        } catch {
+            return ["ok": false, "erreur": error.localizedDescription]
+        }
     }
 
     private func partager(texte: String?, url: String?) {
