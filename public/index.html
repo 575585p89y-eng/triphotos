@@ -7572,8 +7572,9 @@ const floueRattrapable = p => !!p.floue && !p.floueManuel && !p.doublonDe && net
 
 /* ================================================================ Menu ☰ : paramètres, aide et assistance, nouveautés, informations légales, mes données
    (référentiel de développement SB CONSULTING) */
-const CC_VERSION = "1.7";
+const CC_VERSION = "1.8";
 const CC_NOTES = [
+  ["1.8", "1er janvier 2027", ["Rangement appli fermée plus fiable : la jauge d'Apple est redemandée à chaque retour dans l'appli, et elle ne s'arrête plus pendant le téléchargement d'une photo depuis iCloud", "Une notification vous prévient si l'iPhone met le rangement en pause", "Le journal du rangement est joint automatiquement quand vous signalez un problème"]],
   ["1.7", "31 décembre 2026", ["Clic&Clap est maintenant protégé par Face ID (ou le code de l'iPhone) à chaque ouverture : c'est obligatoire", "Correction : l'appli iPhone ne se ferme plus toute seule au démarrage"]],
   ["1.6", "31 décembre 2026", ["« Mon année en film » avec vos vidéos : un film photos et vidéos, ou au choix spécial photos ou spécial vidéos (Mon monde → Mon bilan de l'année)", "Dans l'appli iPhone, vos vidéos (même sur iCloud) entrent aussi dans les films de voyage", "Le bilan de l'année compte vos vidéos, même pour une année sans photos"]],
   ["1.5", "31 décembre 2026", ["Nouveau menu ☰ : paramètres, aide et assistance, nouveautés, informations légales", "Écrivez-nous depuis l'appli (bug, question, suggestion) avec une capture, et suivez la réponse", "Présentation de l'appli à la première ouverture, à revoir quand vous voulez", "Export de vos données et suppression de votre compte en quelques clics", "Indication claire quand vous êtes hors ligne", "Sur iPhone : verrouillage de l'appli par Face ID (facultatif)"]],
@@ -7731,7 +7732,8 @@ function ccVueGuide(Z) {
 function ccContexte() {
   return {version: CC_VERSION, support: NATIF ? "appli iPhone/iPad" : surIOS ? "Safari iPhone/iPad" : "navigateur", navigateur: navigator.userAgent.slice(0, 180),
     ecran: `${screen.width}×${screen.height} ${matchMedia("(orientation: portrait)").matches ? "portrait" : "paysage"}`, langue: navigator.language,
-    photos: (typeof ETAT !== "undefined" && ETAT && ETAT.tout) ? ETAT.tout.length : 0, enLigne: navigator.onLine, date: new Date().toISOString()};
+    photos: (typeof ETAT !== "undefined" && ETAT && ETAT.tout) ? ETAT.tout.length : 0, enLigne: navigator.onLine, date: new Date().toISOString(),
+    ...(window.CC_PREP ? {rangementArrierePlan: CC_PREP} : {})};
 }
 async function ccCompresserCapture(f) {
   const bm = await createImageBitmap(await lisible(f, 2000)); const k = Math.min(1, 1400 / Math.max(bm.width, bm.height));
@@ -8085,6 +8087,8 @@ async function ccReussite(quoi) {
 
 /* ---------------------------------------------------------------- Démarrage */
 function ccDemarrer() {
+  // journal du rangement en arrière-plan (nombres et heures seulement), joint aux demandes d'assistance
+  if (NATIF) { const lire = () => natif("etatPreparation").then(e => { if (e) window.CC_PREP = {restants: e.restants, faits: e.faits, illisibles: e.ratees || 0, porteurs: e.porteurs || [], journal: (e.journal || []).slice(-40)}; }).catch(() => {}); setTimeout(lire, 2000); setInterval(lire, 30000); }
   ccInstaller(); ccHorsLigne(); ccInstallerVerrou();
   const decouv = () => { if (CC_VERROUILLE) setTimeout(decouv, 700); else ccDecouverte(false); }; setTimeout(decouv, 900);
   // nouveautés après une mise à jour (une seule fois)

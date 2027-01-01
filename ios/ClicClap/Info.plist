@@ -17,7 +17,7 @@
 	<key>NSPhotoLibraryAddUsageDescription</key><string>Clic&amp;Clap peut créer dans l'app Photos les albums qu'il vous propose.</string>
 	<key>NSFaceIDUsageDescription</key><string>Face ID sert à ouvrir votre compte Clic&amp;Clap sans mot de passe et, si vous activez cette option, à verrouiller l'appli.</string>
 	<key>UIBackgroundModes</key><array><string>processing</string></array>
-	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>ClicandClap.rangement</string><string>ClicandClap.rangement.nuit</string></array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>ClicandClap.rangement</string><string>ClicandClap.rangement.*</string><string>ClicandClap.rangement.nuit</string></array>
 	<key>UILaunchScreen</key><dict><key>UIColorName</key><string></string></dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

@@ -20,8 +20,10 @@ final class Preparateur: @unchecked Sendable {
 
     let moteur: MoteurPreparation
     private var sursis: UIBackgroundTaskIdentifier = .invalid
-    private(set) var journal: [String] = []
+    private(set) var journal: [String] = UserDefaults.standard.stringArray(forKey: "journalRangement") ?? []
     private let verrouJournal = NSLock()
+    private var continuEnCours = false      // une tâche continue (jauge d'Apple) tourne déjà
+    private var derniereDemande = Date.distantPast
 
     private init() {
         let dossier = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -35,7 +37,10 @@ final class Preparateur: @unchecked Sendable {
 
     func noter(_ s: String) {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
-        verrouJournal.lock(); journal.append("\(f.string(from: Date())) \(s)"); if journal.count > 40 { journal.removeFirst() }; verrouJournal.unlock()
+        f.dateFormat = "dd/MM HH:mm:ss"
+        verrouJournal.lock(); journal.append("\(f.string(from: Date())) \(s)"); if journal.count > 60 { journal.removeFirst() }
+        let copie = journal; verrouJournal.unlock()
+        UserDefaults.standard.set(copie, forKey: "journalRangement")   // gardé même si iOS ferme l'appli
     }
 
     // ----------------------------------------------------------------- au lancement de l'appli
@@ -50,6 +55,9 @@ final class Preparateur: @unchecked Sendable {
     func premierPlan() {
         finSursis()
         moteur.tenir("ecran")
+        // L'utilisateur rouvre l'appli et il reste des photos : on redemande tout de suite la jauge d'Apple,
+        // pour que le rangement continue quand il la quittera de nouveau.
+        if moteur.restants > 0 { _ = soumettreContinu(raison: "retour dans l'appli") }
     }
 
     func arrierePlan() {
@@ -77,17 +85,38 @@ final class Preparateur: @unchecked Sendable {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         if UIApplication.shared.applicationState == .active { moteur.tenir("ecran") }
         programmerNuit()
-        var continu = "indisponible (iOS antérieur à 26)"
-        if #available(iOS 26.0, *) {
-            let req = BGContinuedProcessingTaskRequest(identifier: Self.idContinu,
-                                                       title: "Rangement des photos",
-                                                       subtitle: "Clic&Clap prépare vos photos")
-            req.strategy = .queue
-            do { try BGTaskScheduler.shared.submit(req); continu = "accepté" }
-            catch { continu = "refusé : \(error.localizedDescription)" }
+        let continu = soumettreContinu(raison: "\(L.count) photos demandées")
+        return ["ok": true, "continu": continu == "accepté" || continu == "déjà en cours", "detail": continu]
+    }
+
+    /// Demande à iOS 26 une tâche continue (jauge d'Apple) : elle continue appli quittée et écran verrouillé.
+    /// Identifiant « ClicandClap.rangement.<numéro> » (forme générique « .* » déclarée dans Info.plist, comme l'exige iOS),
+    /// avec repli sur l'identifiant fixe des versions précédentes.
+    @discardableResult
+    func soumettreContinu(raison: String) -> String {
+        guard #available(iOS 26.0, *) else { noter("\(raison) ; tâche continue indisponible (iOS antérieur à 26)"); return "indisponible" }
+        verrouJournal.lock()
+        if continuEnCours || Date().timeIntervalSince(derniereDemande) < 20 { verrouJournal.unlock(); return "déjà en cours" }
+        derniereDemande = Date(); verrouJournal.unlock()
+        let n = moteur.restants
+        func req(_ id: String) -> BGContinuedProcessingTaskRequest {
+            let r = BGContinuedProcessingTaskRequest(identifier: id, title: "Rangement des photos",
+                                                     subtitle: "\(n) photos à préparer")
+            r.strategy = .queue
+            return r
         }
-        noter("préparation de \(L.count) photos demandée ; tâche continue \(continu)")
-        return ["ok": true, "continu": continu == "accepté", "detail": continu]
+        let dyn = "\(Self.idContinu).\(Int(Date().timeIntervalSince1970))"
+        var res: String
+        if BGTaskScheduler.shared.register(forTaskWithIdentifier: dyn, using: nil, launchHandler: { [weak self] t in self?.executer(t, porteur: "continu") }) {
+            do { try BGTaskScheduler.shared.submit(req(dyn)); res = "accepté" }
+            catch { res = "refusé : \(error.localizedDescription)" }
+        } else { res = "enregistrement refusé" }
+        if res != "accepté" {   // repli : identifiant fixe enregistré au lancement
+            do { try BGTaskScheduler.shared.submit(req(Self.idContinu)); res = "accepté (identifiant fixe)" }
+            catch { res += " ; identifiant fixe refusé : \(error.localizedDescription)" }
+        }
+        noter("\(raison) ; tâche continue \(res)")
+        return res.hasPrefix("accepté") ? "accepté" : res
     }
 
     private func programmerNuit() {
@@ -102,20 +131,39 @@ final class Preparateur: @unchecked Sendable {
         let fini = Verrou()
         let finir: (Bool) -> Void = { ok in if fini.premiere() { tache.setTaskCompleted(success: ok) } }
         var progres: ((Int64, Int64) -> Void)? = nil
+        var battement: DispatchSourceTimer? = nil
         if #available(iOS 26.0, *), let t = tache as? BGContinuedProcessingTask {
-            progres = { f, n in
-                t.progress.totalUnitCount = n
-                t.progress.completedUnitCount = min(f, n)
+            verrouJournal.lock(); continuEnCours = true; verrouJournal.unlock()
+            // iOS arrête une tâche continue dont la progression ne bouge pas : une photo iCloud peut mettre
+            // une minute à arriver, alors on avance d'un petit cran toutes les 5 s (sans jamais dépasser la photo suivante).
+            let etat = NSLock(); var f0: Int64 = 0, n0: Int64 = 1, cran: Int64 = 0
+            let appliquer = {
+                etat.lock(); let f = f0, n = max(n0, f0 + 1), c = cran; etat.unlock()
+                t.progress.totalUnitCount = n * 100
+                t.progress.completedUnitCount = min(n * 100, f * 100 + c)
                 t.updateTitle("Rangement des photos", subtitle: "\(f) / \(n) photos préparées")
             }
+            progres = { f, n in etat.lock(); if f != f0 { cran = 0 }; f0 = f; n0 = n; etat.unlock(); appliquer() }
+            let b = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+            b.schedule(deadline: .now() + 5, repeating: 5)
+            b.setEventHandler { etat.lock(); cran = min(95, cran + 4); etat.unlock(); appliquer() }
+            b.resume(); battement = b
+        }
+        let arreter = { [weak self] in
+            battement?.cancel(); battement = nil
+            if porteur == "continu" { self?.verrouJournal.lock(); self?.continuEnCours = false; self?.verrouJournal.unlock() }
         }
         tache.expirationHandler = { [weak self] in
-            self?.noter("tâche \(porteur) arrêtée par iOS")
+            self?.noter("tâche \(porteur) arrêtée par iOS (\(self?.moteur.restants ?? 0) restantes)")
+            arreter()
             self?.moteur.lacher(porteur)
+            self?.programmerNuit()
+            self?.notifierPause()
             finir(false)
         }
         moteur.tenir(porteur, progres: progres, fin: { [weak self] ok in
             self?.noter("tâche \(porteur) terminée (\(ok ? "tout est prêt" : "interrompue"))")
+            arreter()
             if !ok { self?.programmerNuit() }
             finir(ok)
         })
@@ -137,6 +185,19 @@ final class Preparateur: @unchecked Sendable {
             c.body = "Ouvrez Clic&Clap pour terminer le rangement de vos albums."
             c.sound = .default
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "rangement-fini", content: c, trigger: nil))
+        }
+    }
+
+    /// iOS a mis le rangement en pause (appli quittée depuis longtemps, batterie faible…) : on le dit, une fois.
+    private func notifierPause() {
+        let n = moteur.restants
+        guard n > 0 else { return }
+        DispatchQueue.main.async {
+            guard UIApplication.shared.applicationState != .active else { return }
+            let c = UNMutableNotificationContent()
+            c.title = "Rangement en pause"
+            c.body = "L'iPhone a mis en pause la préparation de vos photos (\(n) restantes). Ouvrez Clic&Clap une seconde pour la relancer."
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "rangement-pause", content: c, trigger: nil))
         }
     }
 

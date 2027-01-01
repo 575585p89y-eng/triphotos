@@ -1,5 +1,15 @@
 # Journal des versions de Clic&Clap
 
+## 1.8 (01/01/2027)
+- Tâche continue iOS 26 :
+  - identifiant générique `ClicandClap.rangement.*` dans Info.plist ;
+  - identifiant concret enregistré juste avant la demande, comme l'indique l'en-tête Apple, avec repli sur l'identifiant fixe ;
+  - redemandée à chaque retour dans l'appli s'il reste des photos ;
+  - pas de double demande.
+- Progression « battement » toutes les 5 s : iOS arrête les tâches dont la progression ne bouge pas, par exemple pendant le téléchargement d'une photo iCloud.
+- Notification « Rangement en pause » quand iOS arrête la tâche. La tâche de nuit est alors reprogrammée.
+- Journal du rangement conservé (UserDefaults) et joint automatiquement aux demandes d'assistance. Il ne contient que des nombres et des heures.
+
 ## 1.7 (31/12/2026)
 - Correction d'un plantage au démarrage de l'appli iPhone, environ 2 s après l'ouverture. Cause probable : la demande d'avis (`AppStore.requestReview`), déclenchée automatiquement par le rangement restauré au lancement. Elle est désormais désactivée sous TestFlight, différée à au moins 20 s, et seulement si l'appli est au premier plan sans fenêtre ouverte. Côté page, elle est coupée pour les appli 1.5 et 1.6.
 - Sécurisation obligatoire : Face ID (ou le code de l'iPhone) à la première ouverture, puis à chaque ouverture et au retour après le délai choisi. Si l'iPhone n'a pas de code, l'appli explique comment en créer un.
