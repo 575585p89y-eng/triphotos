@@ -1,5 +1,13 @@
 # Journal des versions de Clic&Clap
 
+## 1.9 (02/01/2027)
+- Appli iPhone : à l'import des nouveautés de la photothèque, l'appli demande quoi faire :
+  - tout importer ;
+  - tout sauf les captures d'écran ;
+  - choisir lesquels, dans une grille par mois avec vignettes chargées à la demande, filtres Photos, Vidéos et Sans captures, et sélection d'un mois entier ;
+  - plus tard.
+- Les éléments non choisis sont mémorisés (réglage `natifIgnores`) et ne sont plus proposés. Un lien permet de les faire revenir.
+
 ## 1.8 (01/01/2027)
 - Tâche continue iOS 26 :
   - identifiant générique `ClicandClap.rangement.*` dans Info.plist ;

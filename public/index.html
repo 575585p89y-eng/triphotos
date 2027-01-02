@@ -583,6 +583,22 @@ main{padding-top:max(28px,calc(env(safe-area-inset-top) + 56px))}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .cc-v-txt{max-width:340px;margin:0 auto 18px;line-height:1.45;color:#cbd5e1}.cc-verrou .cc-res{margin-top:14px;color:#fde68a;max-width:340px}
 .cc-verrou .cc-dev{background:#2563eb!important;color:#fff!important;border:0!important;padding:15px 26px!important;border-radius:14px!important;font-size:17px!important;font-weight:600}
+.ci-fond{position:fixed;inset:0;z-index:4000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.ci-boite{background:var(--fond,#fff);color:inherit;border-radius:18px;max-width:560px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.ci-accueil{text-align:center}.ci-gros{font-size:42px;margin:0}.ci-accueil h2{margin:6px 0 8px}
+.ci-choix{display:flex;flex-direction:column;gap:10px;margin:16px 0 6px}.ci-choix .btn{width:100%;padding:13px;font-size:16px}
+.ci-grille-boite{max-width:900px;height:100%;max-height:100%;display:flex;flex-direction:column;padding:14px}
+.ci-haut h2{margin:0 0 8px;font-size:19px}.ci-filtres{display:flex;gap:6px;flex-wrap:wrap}.ci-f.on{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
+.ci-liste{flex:1;overflow:auto;margin:10px -4px;padding:0 4px;-webkit-overflow-scrolling:touch}
+.ci-mois{content-visibility:auto;contain-intrinsic-size:auto 300px}.ci-mtitre{display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--fond,#fff);padding:8px 0;z-index:1;font-size:15px}.ci-mtitre input{width:20px;height:20px}.ci-mn{color:#64748b}
+.ci-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:4px}
+.ci-t{position:relative;aspect-ratio:1;border:0;border-radius:6px;background:#e2e8f0 center/cover no-repeat;padding:0;cursor:pointer}
+.ci-t.on{outline:3px solid #2563eb;outline-offset:-3px}.ci-t.on::after{content:"";position:absolute;inset:0;background:rgba(37,99,235,.18);border-radius:6px}
+.ci-coche{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);color:transparent;font-size:13px;line-height:18px;z-index:2}
+.ci-t.on .ci-coche{background:#2563eb;color:#fff}.ci-badge{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:1px 5px;border-radius:5px;z-index:2}
+.ci-err{background-image:none!important}.ci-err::before{content:"📷";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.4}
+.ci-bas{border-top:1px solid #e2e8f0;padding-top:10px}.ci-oublier{display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:8px}.ci-bas .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.lien{background:none;border:0;color:#1d4ed8;text-decoration:underline;padding:0;font:inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -6623,7 +6639,17 @@ if (NATIF) (() => {
       const disparus = [...parId.keys()].filter(id => !presents.has(id));   // supprimées de Photos depuis la dernière fois
       if (disparus.length) await bibTx("readwrite", st => { for (const id of disparus) st.delete(cleBib(parId.get(id))); });
       const nouveaux = liste.filter(x => !parId.has(x.id));
-      if (nouveaux.length) await importer(nouveaux);
+      let aImporter = [];
+      if (nouveaux.length) {
+        let ign = new Set(await lireReglage("natifIgnores") || []);
+        let propo = nouveaux.filter(x => !ign.has(x.id));
+        if (propo.length || ign.size) {
+          let r = propo.length ? await natifChoisirImport(propo, ign) : [];
+          if (r === null) { ign = new Set(); r = await natifChoisirImport(nouveaux, ign); }   // « les proposer de nouveau »
+          aImporter = r || [];
+        }
+      }
+      if (aImporter.length) await importer(aImporter);
       if (nouveaux.length || disparus.length) await bibCharger();
       if (e.autorisation === "limite") avis("Clic&Clap ne voit qu'une partie de vos photos (accès limité). Pour tout ranger : Réglages → Clic&Clap → Photos → « Accès complet ».");
       if (!BIB_FICHIERS.length) { avis("Aucune photo trouvée dans votre photothèque."); return; }
@@ -7572,8 +7598,9 @@ const floueRattrapable = p => !!p.floue && !p.floueManuel && !p.doublonDe && net
 
 /* ================================================================ Menu ☰ : paramètres, aide et assistance, nouveautés, informations légales, mes données
    (référentiel de développement SB CONSULTING) */
-const CC_VERSION = "1.8";
+const CC_VERSION = "1.9";
 const CC_NOTES = [
+  ["1.9", "2 janvier 2027", ["Appli iPhone : à chaque import, choisissez entre tout importer, tout sauf les captures d'écran ou seulement certaines photos et vidéos (sélection par mois, filtres Photos et Vidéos)", "Les éléments écartés ne vous sont plus proposés, et vous pouvez les faire revenir à tout moment"]],
   ["1.8", "1er janvier 2027", ["Rangement appli fermée plus fiable : la jauge d'Apple est redemandée à chaque retour dans l'appli, et elle ne s'arrête plus pendant le téléchargement d'une photo depuis iCloud", "Une notification vous prévient si l'iPhone met le rangement en pause", "Le journal du rangement est joint automatiquement quand vous signalez un problème"]],
   ["1.7", "31 décembre 2026", ["Clic&Clap est maintenant protégé par Face ID (ou le code de l'iPhone) à chaque ouverture : c'est obligatoire", "Correction : l'appli iPhone ne se ferme plus toute seule au démarrage"]],
   ["1.6", "31 décembre 2026", ["« Mon année en film » avec vos vidéos : un film photos et vidéos, ou au choix spécial photos ou spécial vidéos (Mon monde → Mon bilan de l'année)", "Dans l'appli iPhone, vos vidéos (même sur iCloud) entrent aussi dans les films de voyage", "Le bilan de l'année compte vos vidéos, même pour une année sans photos"]],
@@ -8149,6 +8176,76 @@ async function filmPreparerVideos(a, n, etat, annule) {
   return out;
 }
 const nbVideosAnnee = an => (ETAT.videos || []).filter(v => pourVideos(v) && !v.live && (v.duree || 0) >= 2.5 && new Date(v.date).getFullYear() === an && v.file && (!v.file._leger || (NATIF && v.file._natif))).length;
+
+/* ================================================================ App iPhone : tout importer ou choisir parmi les nouvelles photos/vidéos */
+const NF_MOIS = new Intl.DateTimeFormat("fr-FR", {month: "long", year: "numeric"});
+function natifChoisirImport(nouveaux, ignores) {
+  // Sous test automatique (sauf test dédié) : tout importer, comme avant
+  if (navigator.webdriver && !window.__testerChoixImport) return Promise.resolve(nouveaux);
+  return new Promise(fin => {
+    const nV = nouveaux.filter(x => x.v).length, nP = nouveaux.length - nV, nCap = nouveaux.filter(x => x.cap).length;
+    const d = document.createElement("div"); d.className = "ci-fond"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-labelledby", "ci-t");
+    const detail = [nP ? `${nf(nP)} photo${nP > 1 ? "s" : ""}` : "", nV ? `${nf(nV)} vidéo${nV > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ");
+    d.innerHTML = `<div class="ci-boite ci-accueil"><p class="ci-gros" aria-hidden="true">📷</p><h2 id="ci-t">${nf(nouveaux.length)} nouveauté${nouveaux.length > 1 ? "s" : ""} dans votre photothèque</h2>
+      <p class="sub">${detail}${nCap ? `, dont ${nf(nCap)} capture${nCap > 1 ? "s" : ""} d'écran` : ""}. Que voulez-vous ajouter à Clic&Clap ?</p>
+      <div class="ci-choix"><button type="button" class="btn prim ci-tout">✅ Tout importer (${nf(nouveaux.length)})</button>
+      ${nCap && nCap < nouveaux.length ? `<button type="button" class="btn ci-sanscap">Tout sauf les captures d'écran (${nf(nouveaux.length - nCap)})</button>` : ""}
+      <button type="button" class="btn ci-choisir">☑️ Choisir lesquels</button><button type="button" class="btn ci-tard">Plus tard</button></div>
+      ${ignores.size ? `<p class="sub cc-petit">${nf(ignores.size)} élément${ignores.size > 1 ? "s" : ""} écarté${ignores.size > 1 ? "s" : ""} précédemment ne ${ignores.size > 1 ? "sont" : "est"} plus proposé${ignores.size > 1 ? "s" : ""}. <button type="button" class="lien ci-revoir">Les proposer de nouveau</button></p>` : ""}</div>`;
+    document.body.appendChild(d);
+    const fermer = r => { obs && obs.disconnect(); d.remove(); fin(r); };
+    d.querySelector(".ci-tout").onclick = () => fermer(nouveaux);
+    const sc = d.querySelector(".ci-sanscap"); if (sc) sc.onclick = () => fermer(nouveaux.filter(x => !x.cap));
+    d.querySelector(".ci-tard").onclick = () => fermer([]);
+    const rv = d.querySelector(".ci-revoir"); if (rv) rv.onclick = async () => { await ecrireReglageBrut("natifIgnores", []); fermer(null); };
+    let obs = null;
+    d.querySelector(".ci-choisir").onclick = () => choisir();
+    d.querySelector(".ci-tout").focus();
+
+    function choisir() {
+      const sel = new Set(); let filtre = "tout";
+      const mois = new Map();
+      for (const x of [...nouveaux].sort((a, b) => (b.d || 0) - (a.d || 0))) {
+        const k = x.d ? NF_MOIS.format(new Date(x.d)) : "Sans date"; if (!mois.has(k)) mois.set(k, []); mois.get(k).push(x);
+      }
+      d.innerHTML = `<div class="ci-boite ci-grille-boite"><div class="ci-haut"><h2 id="ci-t">Choisissez quoi importer</h2>
+        <div class="ci-filtres" role="group" aria-label="Filtrer"><button type="button" class="btn ci-f on" data-f="tout">Tout</button>${nP ? `<button type="button" class="btn ci-f" data-f="photos">Photos</button>` : ""}${nV ? `<button type="button" class="btn ci-f" data-f="videos">Vidéos</button>` : ""}${nCap ? `<button type="button" class="btn ci-f" data-f="sanscap">Sans captures</button>` : ""}</div></div>
+        <div class="ci-liste">${[...mois].map(([m, L], i) => `<section class="ci-mois" data-i="${i}"><label class="ci-mtitre"><input type="checkbox" class="ci-mcase"> <b>${esc(m.charAt(0).toUpperCase() + m.slice(1))}</b> <span class="ci-mn">(${L.length})</span></label>
+          <div class="ci-grille">${L.map(x => `<button type="button" class="ci-t${x.v ? " ci-v" : ""}${x.cap ? " ci-cap" : ""}" data-id="${esc(x.id)}" aria-pressed="false" aria-label="${x.v ? "Vidéo" : x.cap ? "Capture d'écran" : "Photo"}${x.d ? " du " + new Date(x.d).toLocaleDateString("fr-FR") : ""}">${x.v ? `<span class="ci-badge">▶ ${Math.round(x.du || 0)} s</span>` : ""}<span class="ci-coche" aria-hidden="true">✓</span></button>`).join("")}</div></section>`).join("")}</div>
+        <div class="ci-bas"><label class="ci-oublier"><input type="checkbox" checked> Ne plus me proposer les autres</label>
+          <div class="actions"><button type="button" class="btn ci-touts">Tout sélectionner</button><button type="button" class="btn ci-annuler">Retour</button><button type="button" class="btn prim ci-ok" disabled>Importer la sélection (0)</button></div></div></div>`;
+      const parId = new Map(nouveaux.map(x => [x.id, x]));
+      const visible = x => filtre === "tout" || (filtre === "photos" ? !x.v : filtre === "videos" ? x.v : !x.cap);
+      const maj = () => {
+        const ok = d.querySelector(".ci-ok"); ok.textContent = `Importer la sélection (${nf(sel.size)})`; ok.disabled = !sel.size;
+        d.querySelectorAll(".ci-mois").forEach(s => { const ids = [...s.querySelectorAll(".ci-t")].filter(t => t.style.display !== "none").map(t => t.dataset.id); const n = ids.filter(i => sel.has(i)).length; const c = s.querySelector(".ci-mcase"); c.checked = ids.length > 0 && n === ids.length; c.indeterminate = n > 0 && n < ids.length; });
+      };
+      const basculer = (t, on) => { on = on ?? !sel.has(t.dataset.id); on ? sel.add(t.dataset.id) : sel.delete(t.dataset.id); t.classList.toggle("on", on); t.setAttribute("aria-pressed", on); };
+      d.querySelectorAll(".ci-t").forEach(t => t.onclick = () => { basculer(t); maj(); });
+      d.querySelectorAll(".ci-mcase").forEach(c => c.onchange = () => { c.closest(".ci-mois").querySelectorAll(".ci-t").forEach(t => { if (t.style.display !== "none") basculer(t, c.checked); }); maj(); });
+      d.querySelectorAll(".ci-f").forEach(b => b.onclick = () => {
+        filtre = b.dataset.f; d.querySelectorAll(".ci-f").forEach(x => x.classList.toggle("on", x === b));
+        d.querySelectorAll(".ci-t").forEach(t => { const v = visible(parId.get(t.dataset.id)); t.style.display = v ? "" : "none"; if (!v && sel.has(t.dataset.id)) basculer(t, false); });
+        d.querySelectorAll(".ci-mois").forEach(s => s.style.display = [...s.querySelectorAll(".ci-t")].some(t => t.style.display !== "none") ? "" : "none");
+        maj();
+      });
+      d.querySelector(".ci-touts").onclick = () => { const tous = [...d.querySelectorAll(".ci-t")].filter(t => t.style.display !== "none"); const on = tous.some(t => !sel.has(t.dataset.id)); tous.forEach(t => basculer(t, on)); maj(); };
+      d.querySelector(".ci-annuler").onclick = () => { obs && obs.disconnect(); d.remove(); natifChoisirImport(nouveaux, ignores).then(fin); };
+      d.querySelector(".ci-ok").onclick = async () => {
+        const choisis = nouveaux.filter(x => sel.has(x.id));
+        if (d.querySelector(".ci-oublier input").checked) { const ign = [...ignores, ...nouveaux.filter(x => !sel.has(x.id)).map(x => x.id)]; await ecrireReglageBrut("natifIgnores", ign); }
+        fermer(choisis);
+      };
+      // vignettes chargées à la demande, 4 à la fois
+      const file = []; let actifs = 0;
+      const suivant = () => { while (actifs < 4 && file.length) { const t = file.shift(); if (!t.isConnected) continue; actifs++;
+        natif("image", {id: t.dataset.id, cote: 240}).then(r => { t.style.backgroundImage = `url("data:image/jpeg;base64,${r.b64}")`; }).catch(() => t.classList.add("ci-err")).finally(() => { actifs--; suivant(); }); } };
+      obs = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { obs.unobserve(e.target); file.push(e.target); } suivant(); }, {root: d.querySelector(".ci-liste"), rootMargin: "300px"});
+      d.querySelectorAll(".ci-t").forEach(t => obs.observe(t));
+      maj();
+    }
+  });
+}
 </script>
 </body>
 </html>
