@@ -154,3 +154,16 @@ Tous passent au 31/12/2026, dans le dossier de travail (Playwright et Mac CI) :
 | Surveillance des erreurs | 🟡 | Journaux Cloudflare. Pas d'alerte automatique pour l'instant. |
 | Maîtrise des comptes | ✅ | Comptes Apple, GitHub et Cloudflare au nom de SB CONSULTING. |
 | Concurrence, différenciation, prix, Clients Fondateurs, parrainage, promotions, supports commerciaux, tableau de bord | 👤 | Pas encore démarré. Pistes de différenciation déjà présentes : tri 100 % sur l'appareil (vie privée), albums de voyage automatiques, livre photo, mode grands-parents sans compte, partage chiffré. À formaliser avant le palier 3. |
+
+## Vérification du nom (02/01/2027, sans rien acheter)
+
+**Noms de domaine** (vérifiés avec l'outil de disponibilité Cloudflare, en lecture seule) :
+- Déjà pris : clicclap.com, clicandclap.com, clic-clap.com.
+- Libres : clicetclap.com (environ 11 $/an), clicclap.app et clicandclap.app (environ 8 $ la première année, puis 14 $/an), clicclap.io (32 $ puis 50 $/an).
+- Extensions .fr et .eu : l'outil ne peut pas les vérifier. À contrôler sur afnic.fr, c'est gratuit.
+
+**Marques et sociétés** (premier repérage web ; la base INPI n'était pas consultable directement) :
+- ⚠️ Une société **CLICK&CLAPP** existe : SASU, Paris 8e, SIREN 947 924 908, créée en 2022. Son activité est l'**édition de logiciels applicatifs**, c'est-à-dire le même secteur que Clic&Clap, avec un nom très proche à l'oral. Risque de confusion sérieux.
+- Une marque « Clic - Clac » est enregistrée (FR 4807060, figurative, CREATIONS HENRY JACQUES, 2021). Nom différent, secteur à vérifier.
+- Aucune marque « Clic&Clap » ni « ClicClap » n'a été repérée, mais il faut le confirmer par une recherche de similitude à l'INPI dans les classes 9 et 42 (logiciels), voire 41 et 45.
+- 👤 À décider : garder Clic&Clap (vérifier l'antériorité de CLICK&CLAPP et son éventuelle marque) ou changer de nom avant le lancement public.
