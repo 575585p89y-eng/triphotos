@@ -1,6 +1,6 @@
 # Clic&Clap face au référentiel SB CONSULTING
 
-Mise à jour : 31/12/2026 (version 1.5)
+Mise à jour : 02/01/2027 (version 1.8)
 
 Légende :
 - ✅ fait
@@ -26,7 +26,7 @@ Légende :
 | --- | --- | --- |
 | Niveau d'exigence | ✅ | Hors ligne complet pour l'essentiel (tri, albums, retouches, livres). |
 | Fonctions qui exigent Internet | ✅ | Compte, partage, demandes d'assistance, fonds de carte, premier téléchargement des modèles de reconnaissance. La liste est dans Menu › À propos. |
-| Stockage local chiffré | 🟡 | Les données restent dans la mémoire de l'appli (IndexedDB), protégée par le chiffrement de l'iPhone (Protection des données d'iOS) et par le verrouillage Face ID facultatif. Il n'y a pas de chiffrement applicatif supplémentaire sur ordinateur. |
+| Stockage local chiffré | 🟡 | Les données restent dans la mémoire de l'appli (IndexedDB), protégée par le chiffrement de l'iPhone (Protection des données d'iOS) et par le verrouillage Face ID, obligatoire depuis la 1.7. Il n'y a pas de chiffrement applicatif supplémentaire sur ordinateur. |
 | Resynchronisation, file d'attente | ✅ | Une demande d'assistance écrite hors ligne est gardée puis envoyée au retour du réseau (testé). Partages : les envois se relancent ; il n'y a ni doublon ni écrasement, car chaque partage a un identifiant unique. |
 | Informer l'utilisateur | ✅ | Bandeau « Hors ligne » avec le nombre de demandes en attente, et message au retour du réseau. |
 | Tests de coupure en pleine opération | ✅ | Coupure pendant l'envoi d'une demande (test_referentiel.js) et interruption d'un gros import avec reprise (test_gros.js). |
